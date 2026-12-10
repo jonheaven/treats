@@ -4,7 +4,7 @@ A fungible token standard for Dogecoin whose messages are `OP_RETURN` outputs (`
 
 This repository holds what was missing: a **written spec of what the indexer actually does**, a small **reference ledger**, and **test vectors**, so the standard can be compared with DRC-20 and implemented by someone else.
 
-> **Status.** Describes the dogex indexer's behaviour. No other implementation is known. The vectors are derived by hand from the code and have not been replayed against mainnet blocks.
+> **Status.** Describes the dogex indexer. The same vectors run against the reference ledger here and against the real dogex code. No other implementation exists yet ([docs/IMPLEMENTERS.md](docs/IMPLEMENTERS.md) is for the first ones). The vectors have not been replayed against mainnet blocks.
 
 ## Read this first
 
@@ -12,8 +12,10 @@ This repository holds what was missing: a **written spec of what the indexer act
 |---|---|
 | [spec.md](spec.md) | The rules: recognition, wire format, pairing, the four operations, asset identity, sharp edges |
 | [docs/COMPARISON-DRC20.md](docs/COMPARISON-DRC20.md) | Treats against DRC-20, and what an `OP_RETURN` send for DRC-20 would take |
-| [vectors/conformance.json](vectors/conformance.json) | 24 parse vectors and 15 ledger scenarios |
-| [reference/treats.mjs](reference/treats.mjs) | A BigInt reference ledger (no dependencies) |
+| [vectors/conformance.json](vectors/conformance.json) | 26 parse vectors and 22 ledger scenarios, including spoofing and supply-cap cases |
+| [reference/treats.mjs](reference/treats.mjs) | A BigInt reference ledger and a comparable state digest (no dependencies) |
+| [docs/IMPLEMENTERS.md](docs/IMPLEMENTERS.md) | How to build an indexer for it, and where it goes wrong |
+| [docs/LAUNCH-CHECKLIST.md](docs/LAUNCH-CHECKLIST.md) | What is verified and what is not, before anyone says "ready to trade" |
 
 ```text
 vout 0  OP_RETURN  {"p":"dt","op":"t","t":"WOW","a":"500","i":"6142100:12"}

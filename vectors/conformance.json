@@ -1,229 +1,1340 @@
 {
-  "note": "Payloads are UTF-8 JSON in a single OP_RETURN push. Amounts are strings. Expected values were derived by hand from spec.md, then checked against reference/treats.mjs. They describe dogex as implemented, including the sharp edges in spec.md section 9.",
+  "note": "Payloads are UTF-8 JSON in a single OP_RETURN push. Amounts are strings. Expected values were derived by hand from spec.md and are checked both by reference/treats.mjs and by the dogex indexer (which signs real transactions for them). A tx with sender null has no proven sender; \"attempt\" says how the test builds it.",
   "parse": [
-    { "id": "P-001", "name": "deploy with a mint limit", "payload": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"21000000\",\"l\":\"1000\"}", "expect": { "op": "d", "tick": "wow", "display": "WOW", "max": "21000000", "lim": "1000", "pm": null, "dw": null, "dec": 0 } },
-    { "id": "P-002", "name": "deploy with premine and window", "payload": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"noiz\",\"x\":\"6904200\",\"pm\":\"345210\",\"dw\":\"2100000\"}", "expect": { "op": "d", "tick": "noiz", "display": "noiz", "max": "6904200", "lim": null, "pm": "345210", "dw": 2100000, "dec": 0 } },
-    { "id": "P-003", "name": "limit above max is treated as absent, not rejected", "payload": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"A\",\"x\":\"10\",\"l\":\"11\"}", "expect": { "op": "d", "tick": "a", "display": "A", "max": "10", "lim": null, "pm": null, "dw": null, "dec": 0 } },
-    { "id": "P-004", "name": "limit of zero is treated as absent, not rejected", "payload": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"A\",\"x\":\"10\",\"l\":\"0\"}", "expect": { "op": "d", "tick": "a", "display": "A", "max": "10", "lim": null, "pm": null, "dw": null, "dec": 0 } },
-    { "id": "P-005", "name": "premine above max rejects the deploy", "payload": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"A\",\"x\":\"10\",\"pm\":\"11\"}", "expect": null },
-    { "id": "P-006", "name": "premine of zero rejects the deploy", "payload": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"A\",\"x\":\"10\",\"pm\":\"0\"}", "expect": null },
-    { "id": "P-007", "name": "window of zero rejects the deploy", "payload": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"A\",\"x\":\"10\",\"dw\":\"0\"}", "expect": null },
-    { "id": "P-008", "name": "decimals 18 ok, 19 rejected, leading zero allowed", "payloads": [
-      { "payload": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"A\",\"x\":\"10\",\"dec\":\"18\"}", "dec": 18 },
-      { "payload": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"A\",\"x\":\"10\",\"dec\":\"19\"}", "dec": null },
-      { "payload": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"A\",\"x\":\"10\",\"dec\":\"05\"}", "dec": 5 }
-    ] },
-    { "id": "P-009", "name": "verbose key rejects", "payload": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"A\",\"x\":\"1\",\"max\":\"1\"}", "expect": null },
-    { "id": "P-010", "name": "wrong protocol", "payload": "{\"p\":\"drc-20\",\"op\":\"t\",\"t\":\"A\",\"a\":\"1\"}", "expect": null },
-    { "id": "P-011", "name": "unknown extra key rejects", "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"A\",\"a\":\"1\",\"z\":\"1\"}", "expect": null },
-    { "id": "P-012", "name": "mint with asset id", "payload": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"1000\",\"i\":\"6142100:12\"}", "expect": { "op": "m", "tick": "wow", "amt": "1000", "assetId": "6142100:12" } },
-    { "id": "P-013", "name": "malformed asset id is dropped, the op still parses", "payload": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"1\",\"i\":\"abc\"}", "expect": { "op": "m", "tick": "wow", "amt": "1", "assetId": null } },
-    { "id": "P-014", "name": "asset id with a leading zero is dropped", "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"1\",\"i\":\"06142100:1\"}", "expect": { "op": "t", "tick": "wow", "amt": "1", "assetId": null } },
-    { "id": "P-015", "name": "amount with a leading zero", "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"A\",\"a\":\"01\"}", "expect": null },
-    { "id": "P-016", "name": "amount zero", "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"A\",\"a\":\"0\"}", "expect": null },
-    { "id": "P-017", "name": "amount as a JSON number", "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"A\",\"a\":1}", "expect": null },
-    { "id": "P-018", "name": "amount above u128", "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"A\",\"a\":\"340282366920938463463374607431768211456\"}", "expect": null },
-    { "id": "P-019", "name": "amount at u128 max", "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"A\",\"a\":\"340282366920938463463374607431768211455\"}", "expect": { "op": "t", "tick": "a", "amt": "340282366920938463463374607431768211455", "assetId": null } },
-    { "id": "P-020", "name": "ticker is trimmed", "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\" WOW \",\"a\":\"1\"}", "expect": { "op": "t", "tick": "wow", "amt": "1", "assetId": null } },
-    { "id": "P-021", "name": "ticker too long or not alphanumeric", "payloads": [
-      { "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"ABCDEFGHI\",\"a\":\"1\"}", "ok": false },
-      { "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"A B\",\"a\":\"1\"}", "ok": false },
-      { "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"A-B\",\"a\":\"1\"}", "ok": false },
-      { "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"\",\"a\":\"1\"}", "ok": false },
-      { "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"ABCDEFGH\",\"a\":\"1\"}", "ok": true }
-    ] },
-    { "id": "P-022", "name": "mint may not carry deploy fields", "payload": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"A\",\"a\":\"1\",\"x\":\"1\"}", "expect": null },
-    { "id": "P-023", "name": "not an object", "payloads": [
-      { "payload": "[1,2]", "ok": false },
-      { "payload": "not json", "ok": false },
-      { "payload": "{\"p\":\"dt\",\"op\":\"t\"", "ok": false }
-    ] },
-    { "id": "P-024", "name": "burn", "payload": "{\"p\":\"dt\",\"op\":\"b\",\"t\":\"WOW\",\"a\":\"100\"}", "expect": { "op": "b", "tick": "wow", "amt": "100", "assetId": null } }
+    {
+      "id": "P-001",
+      "name": "deploy with a mint limit",
+      "payload": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"21000000\",\"l\":\"1000\"}",
+      "expect": {
+        "op": "d",
+        "tick": "wow",
+        "display": "WOW",
+        "max": "21000000",
+        "lim": "1000",
+        "pm": null,
+        "dw": null,
+        "dec": 0
+      }
+    },
+    {
+      "id": "P-002",
+      "name": "deploy with premine and window",
+      "payload": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"noiz\",\"x\":\"6904200\",\"pm\":\"345210\",\"dw\":\"2100000\"}",
+      "expect": {
+        "op": "d",
+        "tick": "noiz",
+        "display": "noiz",
+        "max": "6904200",
+        "lim": null,
+        "pm": "345210",
+        "dw": 2100000,
+        "dec": 0
+      }
+    },
+    {
+      "id": "P-003",
+      "name": "limit above max rejects the deploy",
+      "payload": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"A\",\"x\":\"10\",\"l\":\"11\"}",
+      "expect": null
+    },
+    {
+      "id": "P-004",
+      "name": "limit of zero rejects the deploy",
+      "payload": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"A\",\"x\":\"10\",\"l\":\"0\"}",
+      "expect": null
+    },
+    {
+      "id": "P-005",
+      "name": "premine above max rejects the deploy",
+      "payload": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"A\",\"x\":\"10\",\"pm\":\"11\"}",
+      "expect": null
+    },
+    {
+      "id": "P-006",
+      "name": "premine of zero rejects the deploy",
+      "payload": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"A\",\"x\":\"10\",\"pm\":\"0\"}",
+      "expect": null
+    },
+    {
+      "id": "P-007",
+      "name": "window of zero rejects the deploy",
+      "payload": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"A\",\"x\":\"10\",\"dw\":\"0\"}",
+      "expect": null
+    },
+    {
+      "id": "P-008",
+      "name": "decimals 18 ok, 19 rejected, leading zero allowed",
+      "payloads": [
+        {
+          "payload": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"A\",\"x\":\"10\",\"dec\":\"18\"}",
+          "dec": 18
+        },
+        {
+          "payload": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"A\",\"x\":\"10\",\"dec\":\"19\"}",
+          "dec": null
+        },
+        {
+          "payload": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"A\",\"x\":\"10\",\"dec\":\"05\"}",
+          "dec": 5
+        }
+      ]
+    },
+    {
+      "id": "P-009",
+      "name": "verbose key rejects",
+      "payload": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"A\",\"x\":\"1\",\"max\":\"1\"}",
+      "expect": null
+    },
+    {
+      "id": "P-010",
+      "name": "wrong protocol",
+      "payload": "{\"p\":\"drc-20\",\"op\":\"t\",\"t\":\"A\",\"a\":\"1\"}",
+      "expect": null
+    },
+    {
+      "id": "P-011",
+      "name": "unknown extra key rejects",
+      "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"A\",\"a\":\"1\",\"z\":\"1\"}",
+      "expect": null
+    },
+    {
+      "id": "P-012",
+      "name": "mint with asset id",
+      "payload": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"1000\",\"i\":\"6142100:12\"}",
+      "expect": {
+        "op": "m",
+        "tick": "wow",
+        "amt": "1000",
+        "assetId": "6142100:12"
+      }
+    },
+    {
+      "id": "P-013",
+      "name": "malformed asset id is dropped, the op still parses",
+      "payload": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"1\",\"i\":\"abc\"}",
+      "expect": {
+        "op": "m",
+        "tick": "wow",
+        "amt": "1",
+        "assetId": null
+      }
+    },
+    {
+      "id": "P-014",
+      "name": "asset id with a leading zero is dropped",
+      "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"1\",\"i\":\"06142100:1\"}",
+      "expect": {
+        "op": "t",
+        "tick": "wow",
+        "amt": "1",
+        "assetId": null
+      }
+    },
+    {
+      "id": "P-015",
+      "name": "amount with a leading zero",
+      "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"A\",\"a\":\"01\"}",
+      "expect": null
+    },
+    {
+      "id": "P-016",
+      "name": "amount zero",
+      "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"A\",\"a\":\"0\"}",
+      "expect": null
+    },
+    {
+      "id": "P-017",
+      "name": "amount as a JSON number",
+      "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"A\",\"a\":1}",
+      "expect": null
+    },
+    {
+      "id": "P-018",
+      "name": "amount above u128",
+      "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"A\",\"a\":\"340282366920938463463374607431768211456\"}",
+      "expect": null
+    },
+    {
+      "id": "P-019",
+      "name": "amount at u128 max",
+      "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"A\",\"a\":\"340282366920938463463374607431768211455\"}",
+      "expect": {
+        "op": "t",
+        "tick": "a",
+        "amt": "340282366920938463463374607431768211455",
+        "assetId": null
+      }
+    },
+    {
+      "id": "P-020",
+      "name": "ticker is trimmed",
+      "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\" WOW \",\"a\":\"1\"}",
+      "expect": {
+        "op": "t",
+        "tick": "wow",
+        "amt": "1",
+        "assetId": null
+      }
+    },
+    {
+      "id": "P-021",
+      "name": "ticker too long or not alphanumeric",
+      "payloads": [
+        {
+          "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"ABCDEFGHI\",\"a\":\"1\"}",
+          "ok": false
+        },
+        {
+          "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"A B\",\"a\":\"1\"}",
+          "ok": false
+        },
+        {
+          "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"A-B\",\"a\":\"1\"}",
+          "ok": false
+        },
+        {
+          "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"\",\"a\":\"1\"}",
+          "ok": false
+        },
+        {
+          "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"ABCDEFGH\",\"a\":\"1\"}",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "id": "P-022",
+      "name": "mint may not carry deploy fields",
+      "payload": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"A\",\"a\":\"1\",\"x\":\"1\"}",
+      "expect": null
+    },
+    {
+      "id": "P-023",
+      "name": "not an object",
+      "payloads": [
+        {
+          "payload": "[1,2]",
+          "ok": false
+        },
+        {
+          "payload": "not json",
+          "ok": false
+        },
+        {
+          "payload": "{\"p\":\"dt\",\"op\":\"t\"",
+          "ok": false
+        }
+      ]
+    },
+    {
+      "id": "P-024",
+      "name": "burn",
+      "payload": "{\"p\":\"dt\",\"op\":\"b\",\"t\":\"WOW\",\"a\":\"100\"}",
+      "expect": {
+        "op": "b",
+        "tick": "wow",
+        "amt": "100",
+        "assetId": null
+      }
+    },
+    {
+      "id": "P-025",
+      "name": "limit that is not a string rejects the deploy",
+      "payload": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"A\",\"x\":\"10\",\"l\":5}",
+      "expect": null
+    },
+    {
+      "id": "P-026",
+      "name": "limit equal to max is fine",
+      "payload": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"A\",\"x\":\"10\",\"l\":\"10\"}",
+      "expect": {
+        "op": "d",
+        "tick": "a",
+        "display": "A",
+        "max": "10",
+        "lim": "10",
+        "pm": null,
+        "dw": null,
+        "dec": 0
+      }
+    }
   ],
   "scenarios": [
     {
       "id": "SC-001",
       "name": "lifecycle: deploy, mint to a third party, transfer, burn",
       "txs": [
-        { "height": 6142100, "txIndex": 1, "txid": "t1", "sender": "alice", "outputs": [
-          { "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"1000\",\"l\":\"100\"}" },
-          { "addr": "alice", "value": 1000000 } ] },
-        { "height": 6142101, "txIndex": 1, "txid": "t2", "sender": "bob", "outputs": [
-          { "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"100\",\"i\":\"6142100:1\"}" },
-          { "addr": "carol", "value": 1000000 } ] },
-        { "height": 6142102, "txIndex": 1, "txid": "t3", "sender": "carol", "outputs": [
-          { "data": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"40\",\"i\":\"6142100:1\"}" },
-          { "addr": "dave", "value": 1000000 } ] },
-        { "height": 6142103, "txIndex": 1, "txid": "t4", "sender": "dave", "outputs": [
-          { "data": "{\"p\":\"dt\",\"op\":\"b\",\"t\":\"WOW\",\"a\":\"10\",\"i\":\"6142100:1\"}" } ] }
+        {
+          "height": 6142100,
+          "txIndex": 1,
+          "txid": "t1",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"1000\",\"l\":\"100\"}"
+            },
+            {
+              "addr": "alice",
+              "value": 1000000
+            }
+          ]
+        },
+        {
+          "height": 6142101,
+          "txIndex": 1,
+          "txid": "t2",
+          "sender": "bob",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"100\",\"i\":\"6142100:1\"}"
+            },
+            {
+              "addr": "carol",
+              "value": 1000000
+            }
+          ]
+        },
+        {
+          "height": 6142102,
+          "txIndex": 1,
+          "txid": "t3",
+          "sender": "carol",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"40\",\"i\":\"6142100:1\"}"
+            },
+            {
+              "addr": "dave",
+              "value": 1000000
+            }
+          ]
+        },
+        {
+          "height": 6142103,
+          "txIndex": 1,
+          "txid": "t4",
+          "sender": "dave",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"b\",\"t\":\"WOW\",\"a\":\"10\",\"i\":\"6142100:1\"}"
+            }
+          ]
+        }
       ],
-      "expect": { "balances": { "6142100:1|carol": "60", "6142100:1|dave": "30" }, "tokens": { "6142100:1": { "minted": "100", "burned": "10" } } }
+      "expect": {
+        "balances": {
+          "6142100:1|carol": "60",
+          "6142100:1|dave": "30"
+        },
+        "tokens": {
+          "6142100:1": {
+            "minted": "100",
+            "burned": "10"
+          }
+        }
+      }
     },
     {
       "id": "SC-002",
       "name": "a mint credits the paired output, never the sender",
       "txs": [
-        { "height": 6142100, "txIndex": 1, "txid": "t1", "sender": "alice", "outputs": [
-          { "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"1000\"}" }, { "addr": "alice", "value": 1000000 },
-          { "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"500\"}" }, { "addr": "bob", "value": 1000000 } ] }
+        {
+          "height": 6142100,
+          "txIndex": 1,
+          "txid": "t1",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"1000\"}"
+            },
+            {
+              "addr": "alice",
+              "value": 1000000
+            },
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"500\"}"
+            },
+            {
+              "addr": "bob",
+              "value": 1000000
+            }
+          ]
+        }
       ],
-      "expect": { "balances": { "6142100:1|bob": "500" }, "tokens": { "6142100:1": { "minted": "500", "burned": "0" } } }
+      "expect": {
+        "balances": {
+          "6142100:1|bob": "500"
+        },
+        "tokens": {
+          "6142100:1": {
+            "minted": "500",
+            "burned": "0"
+          }
+        }
+      }
     },
     {
       "id": "SC-003",
       "name": "paired output under 0.01 DOGE voids the op, and the search does not move on",
       "txs": [
-        { "height": 6142100, "txIndex": 1, "txid": "t1", "sender": "alice", "outputs": [
-          { "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"1000\",\"pm\":\"1000\"}" }, { "addr": "alice", "value": 1000000 } ] },
-        { "height": 6142101, "txIndex": 1, "txid": "t2", "sender": "alice", "outputs": [
-          { "data": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"10\",\"i\":\"6142100:1\"}" },
-          { "addr": "bob", "value": 999999 }, { "addr": "carol", "value": 5000000 } ] }
+        {
+          "height": 6142100,
+          "txIndex": 1,
+          "txid": "t1",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"1000\",\"pm\":\"1000\"}"
+            },
+            {
+              "addr": "alice",
+              "value": 1000000
+            }
+          ]
+        },
+        {
+          "height": 6142101,
+          "txIndex": 1,
+          "txid": "t2",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"10\",\"i\":\"6142100:1\"}"
+            },
+            {
+              "addr": "bob",
+              "value": 999999
+            },
+            {
+              "addr": "carol",
+              "value": 5000000
+            }
+          ]
+        }
       ],
-      "expect": { "balances": { "6142100:1|alice": "1000" } }
+      "expect": {
+        "balances": {
+          "6142100:1|alice": "1000"
+        }
+      }
     },
     {
       "id": "SC-004",
       "name": "OP_RETURNs between the op and its recipient are skipped over",
       "txs": [
-        { "height": 6142100, "txIndex": 1, "txid": "t1", "sender": "alice", "outputs": [
-          { "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"1000\",\"pm\":\"1000\"}" }, { "addr": "alice", "value": 1000000 } ] },
-        { "height": 6142101, "txIndex": 1, "txid": "t2", "sender": "alice", "outputs": [
-          { "data": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"10\",\"i\":\"6142100:1\"}" },
-          { "data": "hello" }, { "addr": "bob", "value": 1000000 } ] }
+        {
+          "height": 6142100,
+          "txIndex": 1,
+          "txid": "t1",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"1000\",\"pm\":\"1000\"}"
+            },
+            {
+              "addr": "alice",
+              "value": 1000000
+            }
+          ]
+        },
+        {
+          "height": 6142101,
+          "txIndex": 1,
+          "txid": "t2",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"10\",\"i\":\"6142100:1\"}"
+            },
+            {
+              "data": "hello"
+            },
+            {
+              "addr": "bob",
+              "value": 1000000
+            }
+          ]
+        }
       ],
-      "expect": { "balances": { "6142100:1|alice": "990", "6142100:1|bob": "10" } }
+      "expect": {
+        "balances": {
+          "6142100:1|alice": "990",
+          "6142100:1|bob": "10"
+        }
+      }
     },
     {
       "id": "SC-005",
       "name": "two ops in a row both pair to the same following output",
       "txs": [
-        { "height": 6142100, "txIndex": 1, "txid": "t1", "sender": "alice", "outputs": [
-          { "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"1000\",\"pm\":\"1000\"}" }, { "addr": "alice", "value": 1000000 } ] },
-        { "height": 6142101, "txIndex": 1, "txid": "t2", "sender": "alice", "outputs": [
-          { "data": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"10\",\"i\":\"6142100:1\"}" },
-          { "data": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"20\",\"i\":\"6142100:1\"}" },
-          { "addr": "bob", "value": 1000000 } ] }
+        {
+          "height": 6142100,
+          "txIndex": 1,
+          "txid": "t1",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"1000\",\"pm\":\"1000\"}"
+            },
+            {
+              "addr": "alice",
+              "value": 1000000
+            }
+          ]
+        },
+        {
+          "height": 6142101,
+          "txIndex": 1,
+          "txid": "t2",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"10\",\"i\":\"6142100:1\"}"
+            },
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"20\",\"i\":\"6142100:1\"}"
+            },
+            {
+              "addr": "bob",
+              "value": 1000000
+            }
+          ]
+        }
       ],
-      "expect": { "balances": { "6142100:1|alice": "970", "6142100:1|bob": "30" } }
+      "expect": {
+        "balances": {
+          "6142100:1|alice": "970",
+          "6142100:1|bob": "30"
+        }
+      }
     },
     {
       "id": "SC-006",
       "name": "self-transfer, overdraft and unknown token are ignored",
       "txs": [
-        { "height": 6142100, "txIndex": 1, "txid": "t1", "sender": "alice", "outputs": [
-          { "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"1000\",\"pm\":\"100\"}" }, { "addr": "alice", "value": 1000000 } ] },
-        { "height": 6142101, "txIndex": 1, "txid": "t2", "sender": "alice", "outputs": [
-          { "data": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"10\",\"i\":\"6142100:1\"}" }, { "addr": "alice", "value": 1000000 },
-          { "data": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"101\",\"i\":\"6142100:1\"}" }, { "addr": "bob", "value": 1000000 },
-          { "data": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"NOPE\",\"a\":\"1\",\"i\":\"6142100:1\"}" }, { "addr": "bob", "value": 1000000 } ] }
+        {
+          "height": 6142100,
+          "txIndex": 1,
+          "txid": "t1",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"1000\",\"pm\":\"100\"}"
+            },
+            {
+              "addr": "alice",
+              "value": 1000000
+            }
+          ]
+        },
+        {
+          "height": 6142101,
+          "txIndex": 1,
+          "txid": "t2",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"10\",\"i\":\"6142100:1\"}"
+            },
+            {
+              "addr": "alice",
+              "value": 1000000
+            },
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"101\",\"i\":\"6142100:1\"}"
+            },
+            {
+              "addr": "bob",
+              "value": 1000000
+            },
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"NOPE\",\"a\":\"1\",\"i\":\"6142100:1\"}"
+            },
+            {
+              "addr": "bob",
+              "value": 1000000
+            }
+          ]
+        }
       ],
-      "expect": { "balances": { "6142100:1|alice": "100" } }
+      "expect": {
+        "balances": {
+          "6142100:1|alice": "100"
+        }
+      }
     },
     {
       "id": "SC-007",
       "name": "same-tx deploy then mint needs no asset id; a second deploy in the tx is skipped",
       "txs": [
-        { "height": 6142100, "txIndex": 7, "txid": "t1", "sender": "alice", "outputs": [
-          { "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"NEW\",\"x\":\"1000\",\"l\":\"1000\"}" }, { "addr": "alice", "value": 1000000 },
-          { "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"NEW\",\"a\":\"1000\"}" }, { "addr": "bob", "value": 1000000 },
-          { "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"TWO\",\"x\":\"5\"}" }, { "addr": "alice", "value": 1000000 } ] }
+        {
+          "height": 6142100,
+          "txIndex": 7,
+          "txid": "t1",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"NEW\",\"x\":\"1000\",\"l\":\"1000\"}"
+            },
+            {
+              "addr": "alice",
+              "value": 1000000
+            },
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"NEW\",\"a\":\"1000\"}"
+            },
+            {
+              "addr": "bob",
+              "value": 1000000
+            },
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"TWO\",\"x\":\"5\"}"
+            },
+            {
+              "addr": "alice",
+              "value": 1000000
+            }
+          ]
+        }
       ],
-      "expect": { "balances": { "6142100:7|bob": "1000" }, "tokenCount": 1 }
+      "expect": {
+        "balances": {
+          "6142100:7|bob": "1000"
+        },
+        "tokenCount": 1
+      }
     },
     {
       "id": "SC-008",
       "name": "mint or transfer without an asset id fails outside the deploy tx",
       "txs": [
-        { "height": 6142100, "txIndex": 1, "txid": "t1", "sender": "alice", "outputs": [
-          { "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"1000\"}" }, { "addr": "alice", "value": 1000000 } ] },
-        { "height": 6142101, "txIndex": 1, "txid": "t2", "sender": "alice", "outputs": [
-          { "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"10\"}" }, { "addr": "bob", "value": 1000000 } ] }
+        {
+          "height": 6142100,
+          "txIndex": 1,
+          "txid": "t1",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"1000\"}"
+            },
+            {
+              "addr": "alice",
+              "value": 1000000
+            }
+          ]
+        },
+        {
+          "height": 6142101,
+          "txIndex": 1,
+          "txid": "t2",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"10\"}"
+            },
+            {
+              "addr": "bob",
+              "value": 1000000
+            }
+          ]
+        }
       ],
-      "expect": { "balances": {} }
+      "expect": {
+        "balances": {}
+      }
     },
     {
       "id": "SC-009",
       "name": "tickers may collide; each deploy is its own asset",
       "txs": [
-        { "height": 6142100, "txIndex": 1, "txid": "t1", "sender": "alice", "outputs": [
-          { "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"100\",\"pm\":\"100\"}" }, { "addr": "alice", "value": 1000000 } ] },
-        { "height": 6142101, "txIndex": 1, "txid": "t2", "sender": "bob", "outputs": [
-          { "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"wow\",\"x\":\"200\",\"pm\":\"200\"}" }, { "addr": "bob", "value": 1000000 } ] },
-        { "height": 6142102, "txIndex": 1, "txid": "t3", "sender": "bob", "outputs": [
-          { "data": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"50\",\"i\":\"6142100:1\"}" }, { "addr": "carol", "value": 1000000 } ] }
+        {
+          "height": 6142100,
+          "txIndex": 1,
+          "txid": "t1",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"100\",\"pm\":\"100\"}"
+            },
+            {
+              "addr": "alice",
+              "value": 1000000
+            }
+          ]
+        },
+        {
+          "height": 6142101,
+          "txIndex": 1,
+          "txid": "t2",
+          "sender": "bob",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"wow\",\"x\":\"200\",\"pm\":\"200\"}"
+            },
+            {
+              "addr": "bob",
+              "value": 1000000
+            }
+          ]
+        },
+        {
+          "height": 6142102,
+          "txIndex": 1,
+          "txid": "t3",
+          "sender": "bob",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"50\",\"i\":\"6142100:1\"}"
+            },
+            {
+              "addr": "carol",
+              "value": 1000000
+            }
+          ]
+        }
       ],
-      "expect": { "balances": { "6142100:1|alice": "100", "6142101:1|bob": "200" }, "tokenCount": 2 }
+      "expect": {
+        "balances": {
+          "6142100:1|alice": "100",
+          "6142101:1|bob": "200"
+        },
+        "tokenCount": 2
+      }
     },
     {
       "id": "SC-010",
       "name": "deployer-only window",
       "txs": [
-        { "height": 6142100, "txIndex": 1, "txid": "t1", "sender": "alice", "outputs": [
-          { "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"1000\",\"dw\":\"10\"}" }, { "addr": "alice", "value": 1000000 } ] },
-        { "height": 6142105, "txIndex": 1, "txid": "t2", "sender": "bob", "outputs": [
-          { "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"10\",\"i\":\"6142100:1\"}" }, { "addr": "bob", "value": 1000000 } ] },
-        { "height": 6142106, "txIndex": 1, "txid": "t3", "sender": "alice", "outputs": [
-          { "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"20\",\"i\":\"6142100:1\"}" }, { "addr": "carol", "value": 1000000 } ] },
-        { "height": 6142110, "txIndex": 1, "txid": "t4", "sender": "bob", "outputs": [
-          { "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"30\",\"i\":\"6142100:1\"}" }, { "addr": "bob", "value": 1000000 } ] },
-        { "height": 6142111, "txIndex": 1, "txid": "t5", "sender": "bob", "outputs": [
-          { "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"40\",\"i\":\"6142100:1\"}" }, { "addr": "bob", "value": 1000000 } ] }
+        {
+          "height": 6142100,
+          "txIndex": 1,
+          "txid": "t1",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"1000\",\"dw\":\"10\"}"
+            },
+            {
+              "addr": "alice",
+              "value": 1000000
+            }
+          ]
+        },
+        {
+          "height": 6142105,
+          "txIndex": 1,
+          "txid": "t2",
+          "sender": "bob",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"10\",\"i\":\"6142100:1\"}"
+            },
+            {
+              "addr": "bob",
+              "value": 1000000
+            }
+          ]
+        },
+        {
+          "height": 6142106,
+          "txIndex": 1,
+          "txid": "t3",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"20\",\"i\":\"6142100:1\"}"
+            },
+            {
+              "addr": "carol",
+              "value": 1000000
+            }
+          ]
+        },
+        {
+          "height": 6142110,
+          "txIndex": 1,
+          "txid": "t4",
+          "sender": "bob",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"30\",\"i\":\"6142100:1\"}"
+            },
+            {
+              "addr": "bob",
+              "value": 1000000
+            }
+          ]
+        },
+        {
+          "height": 6142111,
+          "txIndex": 1,
+          "txid": "t5",
+          "sender": "bob",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"40\",\"i\":\"6142100:1\"}"
+            },
+            {
+              "addr": "bob",
+              "value": 1000000
+            }
+          ]
+        }
       ],
       "note": "The window is inclusive: it ends at deploy height + dw (6142110), so bob's mint at 6142110 is still refused and the one at 6142111 is accepted.",
-      "expect": { "balances": { "6142100:1|carol": "20", "6142100:1|bob": "40" } }
+      "expect": {
+        "balances": {
+          "6142100:1|carol": "20",
+          "6142100:1|bob": "40"
+        }
+      }
     },
     {
       "id": "SC-011",
       "name": "operations before activation are ignored",
       "txs": [
-        { "height": 6142068, "txIndex": 1, "txid": "t1", "sender": "alice", "outputs": [
-          { "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"1000\",\"pm\":\"1000\"}" }, { "addr": "alice", "value": 1000000 } ] },
-        { "height": 6142069, "txIndex": 1, "txid": "t2", "sender": "alice", "outputs": [
-          { "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"1000\",\"pm\":\"1000\"}" }, { "addr": "alice", "value": 1000000 } ] }
+        {
+          "height": 6142068,
+          "txIndex": 1,
+          "txid": "t1",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"1000\",\"pm\":\"1000\"}"
+            },
+            {
+              "addr": "alice",
+              "value": 1000000
+            }
+          ]
+        },
+        {
+          "height": 6142069,
+          "txIndex": 1,
+          "txid": "t2",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"1000\",\"pm\":\"1000\"}"
+            },
+            {
+              "addr": "alice",
+              "value": 1000000
+            }
+          ]
+        }
       ],
-      "expect": { "balances": { "6142069:1|alice": "1000" }, "tokenCount": 1 }
+      "expect": {
+        "balances": {
+          "6142069:1|alice": "1000"
+        },
+        "tokenCount": 1
+      }
     },
     {
       "id": "SC-012",
-      "name": "a transaction whose sender cannot be resolved is ignored whole",
+      "name": "a transaction whose sender is not proven is ignored whole",
       "txs": [
-        { "height": 6142100, "txIndex": 1, "txid": "t1", "sender": null, "outputs": [
-          { "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"1000\",\"pm\":\"1000\"}" }, { "addr": "alice", "value": 1000000 } ] }
+        {
+          "height": 6142100,
+          "txIndex": 1,
+          "txid": "t1",
+          "sender": null,
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"1000\",\"pm\":\"1000\"}"
+            },
+            {
+              "addr": "alice",
+              "value": 1000000
+            }
+          ],
+          "attempt": {
+            "how": "unsigned"
+          }
+        }
       ],
-      "expect": { "balances": {}, "tokenCount": 0 }
+      "expect": {
+        "balances": {},
+        "tokenCount": 0
+      }
     },
     {
       "id": "SC-013",
       "name": "a recipient output with no address (not P2PKH or P2SH) voids the op",
       "txs": [
-        { "height": 6142100, "txIndex": 1, "txid": "t1", "sender": "alice", "outputs": [
-          { "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"1000\",\"pm\":\"1000\"}" }, { "other": true, "value": 5000000 } ] }
+        {
+          "height": 6142100,
+          "txIndex": 1,
+          "txid": "t1",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"1000\",\"pm\":\"1000\"}"
+            },
+            {
+              "other": true,
+              "value": 5000000
+            }
+          ]
+        }
       ],
-      "expect": { "balances": {}, "tokenCount": 0 }
+      "expect": {
+        "balances": {},
+        "tokenCount": 0
+      }
     },
     {
       "id": "SC-014",
-      "name": "a mint limit that was invalid on the wire is not enforced (sharp edge, spec 9.1)",
+      "name": "a deploy with an invalid mint limit is rejected, so no token exists",
       "txs": [
-        { "height": 6142100, "txIndex": 1, "txid": "t1", "sender": "alice", "outputs": [
-          { "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"1000\",\"l\":\"0\"}" }, { "addr": "alice", "value": 1000000 } ] },
-        { "height": 6142101, "txIndex": 1, "txid": "t2", "sender": "bob", "outputs": [
-          { "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"1000\",\"i\":\"6142100:1\"}" }, { "addr": "bob", "value": 1000000 } ] }
+        {
+          "height": 6142100,
+          "txIndex": 1,
+          "txid": "t1",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"1000\",\"l\":\"0\"}"
+            },
+            {
+              "addr": "alice",
+              "value": 1000000
+            }
+          ]
+        },
+        {
+          "height": 6142101,
+          "txIndex": 1,
+          "txid": "t2",
+          "sender": "bob",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"1000\",\"i\":\"6142100:1\"}"
+            },
+            {
+              "addr": "bob",
+              "value": 1000000
+            }
+          ]
+        }
       ],
-      "expect": { "balances": { "6142100:1|bob": "1000" }, "tokens": { "6142100:1": { "lim": null } } }
+      "expect": {
+        "balances": {},
+        "tokenCount": 0
+      }
     },
     {
       "id": "SC-015",
       "name": "mint beyond remaining supply is refused whole, not cut to fit",
       "txs": [
-        { "height": 6142100, "txIndex": 1, "txid": "t1", "sender": "alice", "outputs": [
-          { "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"100\",\"pm\":\"90\"}" }, { "addr": "alice", "value": 1000000 } ] },
-        { "height": 6142101, "txIndex": 1, "txid": "t2", "sender": "bob", "outputs": [
-          { "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"11\",\"i\":\"6142100:1\"}" }, { "addr": "bob", "value": 1000000 } ] },
-        { "height": 6142102, "txIndex": 1, "txid": "t3", "sender": "bob", "outputs": [
-          { "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"10\",\"i\":\"6142100:1\"}" }, { "addr": "bob", "value": 1000000 } ] }
+        {
+          "height": 6142100,
+          "txIndex": 1,
+          "txid": "t1",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"100\",\"pm\":\"90\"}"
+            },
+            {
+              "addr": "alice",
+              "value": 1000000
+            }
+          ]
+        },
+        {
+          "height": 6142101,
+          "txIndex": 1,
+          "txid": "t2",
+          "sender": "bob",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"11\",\"i\":\"6142100:1\"}"
+            },
+            {
+              "addr": "bob",
+              "value": 1000000
+            }
+          ]
+        },
+        {
+          "height": 6142102,
+          "txIndex": 1,
+          "txid": "t3",
+          "sender": "bob",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"10\",\"i\":\"6142100:1\"}"
+            },
+            {
+              "addr": "bob",
+              "value": 1000000
+            }
+          ]
+        }
       ],
-      "expect": { "balances": { "6142100:1|alice": "90", "6142100:1|bob": "10" }, "tokens": { "6142100:1": { "minted": "100" } } }
+      "expect": {
+        "balances": {
+          "6142100:1|alice": "90",
+          "6142100:1|bob": "10"
+        },
+        "tokens": {
+          "6142100:1": {
+            "minted": "100"
+          }
+        }
+      }
+    },
+    {
+      "id": "SC-016",
+      "name": "spoofed sender: Mallory pushes Alice's key but signs with her own",
+      "txs": [
+        {
+          "height": 6142100,
+          "txIndex": 1,
+          "txid": "t1",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"1000\",\"pm\":\"1000\"}"
+            },
+            {
+              "addr": "alice",
+              "value": 1000000
+            }
+          ]
+        },
+        {
+          "height": 6142101,
+          "txIndex": 1,
+          "txid": "t2",
+          "sender": null,
+          "attempt": {
+            "how": "wrong-signer",
+            "claims": "alice",
+            "signer": "mallory"
+          },
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"1000\",\"i\":\"6142100:1\"}"
+            },
+            {
+              "addr": "mallory",
+              "value": 1000000
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "balances": {
+          "6142100:1|alice": "1000"
+        }
+      }
+    },
+    {
+      "id": "SC-017",
+      "name": "spoofed sender: a script that needs no signature carries Alice's key as a bare push",
+      "txs": [
+        {
+          "height": 6142100,
+          "txIndex": 1,
+          "txid": "t1",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"1000\",\"pm\":\"1000\"}"
+            },
+            {
+              "addr": "alice",
+              "value": 1000000
+            }
+          ]
+        },
+        {
+          "height": 6142101,
+          "txIndex": 1,
+          "txid": "t2",
+          "sender": null,
+          "attempt": {
+            "how": "anyone-can-spend-p2sh",
+            "claims": "alice"
+          },
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"b\",\"t\":\"WOW\",\"a\":\"1000\",\"i\":\"6142100:1\"}"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "balances": {
+          "6142100:1|alice": "1000"
+        },
+        "tokens": {
+          "6142100:1": {
+            "burned": "0"
+          }
+        }
+      }
+    },
+    {
+      "id": "SC-018",
+      "name": "a sender who signs with a SIGHASH other than ALL is not proven",
+      "txs": [
+        {
+          "height": 6142100,
+          "txIndex": 1,
+          "txid": "t1",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"1000\",\"pm\":\"1000\"}"
+            },
+            {
+              "addr": "alice",
+              "value": 1000000
+            }
+          ]
+        },
+        {
+          "height": 6142101,
+          "txIndex": 1,
+          "txid": "t2",
+          "sender": null,
+          "attempt": {
+            "how": "sighash",
+            "type": "none",
+            "signer": "alice"
+          },
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"10\",\"i\":\"6142100:1\"}"
+            },
+            {
+              "addr": "bob",
+              "value": 1000000
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "balances": {
+          "6142100:1|alice": "1000"
+        }
+      }
+    },
+    {
+      "id": "SC-019",
+      "name": "a P2SH output is never a recipient, so tokens cannot be sent where they could not be spent",
+      "txs": [
+        {
+          "height": 6142100,
+          "txIndex": 1,
+          "txid": "t1",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"1000\",\"pm\":\"1000\"}"
+            },
+            {
+              "addr": "alice",
+              "value": 1000000
+            }
+          ]
+        },
+        {
+          "height": 6142101,
+          "txIndex": 1,
+          "txid": "t2",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"10\",\"i\":\"6142100:1\"}"
+            },
+            {
+              "p2sh": "bob",
+              "value": 1000000
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "balances": {
+          "6142100:1|alice": "1000"
+        }
+      }
+    },
+    {
+      "id": "SC-020",
+      "name": "two mints in one transaction cannot exceed the maximum supply",
+      "txs": [
+        {
+          "height": 6142100,
+          "txIndex": 1,
+          "txid": "t6142100-1",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"100\",\"l\":\"100\"}"
+            },
+            {
+              "addr": "alice",
+              "value": 1000000
+            }
+          ]
+        },
+        {
+          "height": 6142101,
+          "txIndex": 1,
+          "txid": "t6142101-1",
+          "sender": "bob",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"100\",\"i\":\"6142100:1\"}"
+            },
+            {
+              "addr": "carol",
+              "value": 1000000
+            },
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"100\",\"i\":\"6142100:1\"}"
+            },
+            {
+              "addr": "dave",
+              "value": 1000000
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "balances": {
+          "6142100:1|carol": "100"
+        },
+        "tokens": {
+          "6142100:1": {
+            "minted": "100"
+          }
+        }
+      }
+    },
+    {
+      "id": "SC-021",
+      "name": "two mints in different transactions of the same block cannot exceed the maximum supply (transactions of equal height form one block)",
+      "txs": [
+        {
+          "height": 6142100,
+          "txIndex": 1,
+          "txid": "t6142100-1",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"100\",\"l\":\"100\"}"
+            },
+            {
+              "addr": "alice",
+              "value": 1000000
+            }
+          ]
+        },
+        {
+          "height": 6142101,
+          "txIndex": 1,
+          "txid": "t6142101-1",
+          "sender": "bob",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"100\",\"i\":\"6142100:1\"}"
+            },
+            {
+              "addr": "carol",
+              "value": 1000000
+            }
+          ]
+        },
+        {
+          "height": 6142101,
+          "txIndex": 2,
+          "txid": "t6142101-2",
+          "sender": "bob",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"100\",\"i\":\"6142100:1\"}"
+            },
+            {
+              "addr": "dave",
+              "value": 1000000
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "balances": {
+          "6142100:1|carol": "100"
+        },
+        "tokens": {
+          "6142100:1": {
+            "minted": "100"
+          }
+        }
+      }
+    },
+    {
+      "id": "SC-022",
+      "name": "a transfer sees the balance a mint credited earlier in the same block",
+      "txs": [
+        {
+          "height": 6142100,
+          "txIndex": 1,
+          "txid": "t6142100-1",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"100\",\"l\":\"100\"}"
+            },
+            {
+              "addr": "alice",
+              "value": 1000000
+            }
+          ]
+        },
+        {
+          "height": 6142101,
+          "txIndex": 1,
+          "txid": "t6142101-1",
+          "sender": "bob",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"100\",\"i\":\"6142100:1\"}"
+            },
+            {
+              "addr": "carol",
+              "value": 1000000
+            }
+          ]
+        },
+        {
+          "height": 6142101,
+          "txIndex": 2,
+          "txid": "t6142101-2",
+          "sender": "carol",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"60\",\"i\":\"6142100:1\"}"
+            },
+            {
+              "addr": "dave",
+              "value": 1000000
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "balances": {
+          "6142100:1|carol": "40",
+          "6142100:1|dave": "60"
+        }
+      }
     }
   ]
 }

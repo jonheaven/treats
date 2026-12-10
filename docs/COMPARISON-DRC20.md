@@ -10,8 +10,8 @@ DRC-20 facts come from <https://github.com/jonheaven/drc-20> (`spec.md`, `docs/S
 |---|---|---|
 | Message lives in | the scriptSig of a P2SH *reveal* (an inscription) | one `OP_RETURN` output |
 | Moving tokens | **two steps**: inscribe a `transfer`, then move that inscription | **one transaction** |
-| Who is debited | the holder of the inscription when it first moves | the address that signed `vin[0]` |
-| Who is credited | the address the inscription lands on | the first non-`OP_RETURN` output after the message (≥ 0.01 DOGE) |
+| Who is debited | the holder of the inscription when it first moves | the P2PKH owner of `vin[0]`, proven by a `SIGHASH_ALL` signature |
+| Who is credited | the address the inscription lands on | the first non-`OP_RETURN` output after the message (≥ 0.01 DOGE, P2PKH only) |
 | Locked state | yes: `transferable` vs `available` | none; one number per address |
 | Can a third party lock your balance? | **yes**: the inscriber picks the holder ([`SC-003`](https://github.com/jonheaven/drc-20/blob/main/vectors/conformance.json)) | no: a transfer debits only the signer |
 | Ticker | exactly 4 UTF-8 bytes; first deploy wins; **unique** | 1–8 ASCII letters or digits; **not unique**; the asset is its ÐA `height:tx` |
@@ -37,7 +37,9 @@ So the proposal is not a new idea. It is "give existing DRC-20 balances the same
 
 **Who has to adopt.** Every indexer whose balances a wallet or market reads. One that does not adopt **ignores** a send, so it is *behind*, not wrong: it still shows the sender holding the tokens. That is the exposure: a sender can spend the same balance through an unupgraded indexer's view. It is bounded (it affects only people who used `send`) and measurable (a published state digest tells you which indexers agree), but it is not zero, and it is the same class of risk the Bitcoin SST discussion is about.
 
-**Sender rule.** Take the sender from the **spent output's script**, never from scriptSig data. A scriptSig can carry anyone's public key without their signature.
+**Sender rule.** Prove the sender by the spend (P2PKH owner of `vin[0]`, `SIGHASH_ALL`), never take it from a public key sitting in the scriptSig. Treats and the DRC-20 `send` use the same rule; see [spec.md §3](../spec.md#3-sender-and-recipient).
+
+**Marker.** The DRC-20 `send` is now proposed as `{"p":"drc-20","op":"send",…}`, not a separate marker, so the two are told apart by `p` (`dt` against `drc-20`).
 
 ## 4. The options
 

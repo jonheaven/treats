@@ -4,6 +4,8 @@
 //
 // It follows dogex where dogex and the older draft spec differ. Those places are listed in spec.md §9.
 
+import { createHash } from 'node:crypto';
+
 export const ACTIVATION_HEIGHT_MAINNET = 6_142_069;
 export const MAX_SCRIPT_LEN = 83; // Dogecoin Core's default OP_RETURN relay limit, in script bytes
 export const DUST_FLOOR_KOINU = 1_000_000; // 0.01 DOGE
@@ -98,9 +100,12 @@ export function parseOp(payload) {
   if (v.op === 'd') {
     const max = parsePositive(v.x);
     if (max === null) return null;
-    // An `l` that is invalid, or larger than `x`, is treated as absent (it does NOT reject the deploy).
-    let lim = has('l') ? parsePositive(v.l) : null;
-    if (lim !== null && lim > max) lim = null;
+    // A present `l` must be a valid positive integer no larger than `x`, or the deploy is rejected.
+    let lim = null;
+    if (has('l')) {
+      lim = parsePositive(v.l);
+      if (lim === null || lim > max) return null;
+    }
     let pm = null;
     if (has('pm')) {
       pm = parsePositive(v.pm);
@@ -131,10 +136,13 @@ export const scriptLen = (payloadLen) => 1 + (payloadLen <= 75 ? 1 : 2) + payloa
 
 /**
  * A tx here is { height, txIndex, txid, sender, outputs }.
- *   sender   hash160/address of the spender of vin[0], or null when it cannot be resolved
+ *   sender   the P2PKH owner of vin[0], PROVEN by the spend with a SIGHASH_ALL signature; null
+ *            when it is not proven (P2SH spender, a pubkey pushed beside a script that needs no
+ *            signature, a signature by another key, SIGHASH_NONE/SINGLE/ANYONECANPAY, ...)
  *   outputs  { data: Uint8Array | string } an OP_RETURN with one push
- *            { addr: string, value: number } a P2PKH or P2SH output
- *            { other: true, value: number }  any other script (no address)
+ *            { addr: string, value: number } a P2PKH output
+ *            { p2sh: string, value: number } a P2SH output (never a recipient)
+ *            { other: true, value: number }  any other script (never a recipient)
  */
 export function newState(activation = ACTIVATION_HEIGHT_MAINNET) {
   return { activation, tokens: new Map(), balances: new Map(), activity: [] };
@@ -157,7 +165,7 @@ function paired(tx, vout) {
     const o = tx.outputs[i];
     if ('data' in o) continue;
     if (o.value < DUST_FLOOR_KOINU) return null;
-    return o.addr ?? null; // an output with no address (`other`) pairs to nothing
+    return o.addr ?? null; // only P2PKH outputs carry `addr`; P2SH and other scripts pair to nothing
   }
   return null;
 }
@@ -242,4 +250,21 @@ export function stateDump(s) {
     }));
   const balances = Object.fromEntries([...s.balances.entries()].sort().map(([k, v]) => [k, String(v)]));
   return { tokens, balances };
+}
+
+/**
+ * A digest two indexers can compare. SHA-256 (hex) of these lines joined by "\n", sorted:
+ *   T <asset id> <ticker lower-case> <max> <minted> <burned>      one per token
+ *   B <asset id> <address hash160, lower-case hex> <balance>      one per non-zero balance
+ * Amounts are decimal integers. Compute it after the last transaction of a block.
+ */
+export function stateDigest(s) {
+  const lines = [];
+  for (const t of s.tokens.values()) lines.push(`T ${t.id} ${t.tick} ${t.max} ${t.minted} ${t.burned}`);
+  for (const [k, v] of s.balances) {
+    const [asset, addr] = k.split('|');
+    lines.push(`B ${asset} ${addr} ${v}`);
+  }
+  lines.sort();
+  return createHash('sha256').update(lines.join('\n')).digest('hex');
 }

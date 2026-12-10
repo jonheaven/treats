@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { applyTx, newState, parseOp, scriptLen, stateDump, MAX_SCRIPT_LEN } from './treats.mjs';
+import { applyTx, newState, parseOp, scriptLen, stateDigest, stateDump, MAX_SCRIPT_LEN } from './treats.mjs';
 
 const vectors = JSON.parse(readFileSync(new URL('../vectors/conformance.json', import.meta.url), 'utf8'));
 const enc = (s) => new TextEncoder().encode(s);
@@ -80,4 +80,20 @@ test('a duplicate JSON key takes the last value', () => {
 
 test('invalid UTF-8 is not an operation', () => {
   assert.equal(parseOp(new Uint8Array([0x7b, 0xff, 0xfe, 0x7d])), null);
+});
+
+test('the state digest depends on the state and not on the order it was built', () => {
+  const sc = vectors.scenarios.find((x) => x.id === 'SC-001');
+  const a = newState();
+  for (const tx of sc.txs) applyTx(a, tx);
+  const b = newState();
+  for (const tx of sc.txs) applyTx(b, tx);
+  // Rebuild b's maps in reverse insertion order.
+  b.balances = new Map([...b.balances].reverse());
+  b.tokens = new Map([...b.tokens].reverse());
+  assert.equal(stateDigest(a), stateDigest(b));
+  assert.match(stateDigest(a), /^[0-9a-f]{64}$/);
+  const c = newState();
+  for (const tx of sc.txs.slice(0, 3)) applyTx(c, tx);
+  assert.notEqual(stateDigest(a), stateDigest(c));
 });

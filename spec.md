@@ -1,6 +1,6 @@
 # ÐogeTreats v1 specification
 
-**Status:** describes what the **dogex** indexer does today (`src/indexer/updater/treats.rs`, `treats_identity.rs`). It is not a proposal. Where dogex and the earlier launch draft in `dogenals/spec` differ, this document follows dogex and lists the difference in [§9](#9-sharp-edges-and-differences-from-the-draft).
+**Status:** describes what the **dogex** indexer does (`src/indexer/updater/treats.rs`, `treats_identity.rs`, `tx_context.rs`) and is checked against the same test vectors that other indexers use. Where it differs from the earlier launch draft in `dogenals/spec`, [§9](#9-differences-from-the-earlier-draft-and-from-early-dogex-builds) lists the difference. **Hardening release:** the sender proof, the strict `l` rule, P2PKH-only recipients and same-block supply accounting below are rule changes from earlier dogex builds; a lane indexed by those builds must be re-indexed.
 **Marker:** `"p":"dt"` · **Container:** `OP_RETURN` · **Mainnet activation:** block **6 142 069**
 **Checked by:** [`vectors/conformance.json`](vectors/conformance.json) and [`reference/treats.mjs`](reference/treats.mjs) (`npm test`).
 
@@ -29,7 +29,7 @@ A transaction is read only if **all** hold:
 
 1. Block height ≥ the activation height (mainnet **6 142 069**; dogex lets an environment variable override it for tests).
 2. It is not a coinbase and has at least one output.
-3. Its **sender** can be resolved ([§3](#3-sender-and-recipient)). If not, the whole transaction is ignored.
+3. Its **sender** is proven ([§3](#3-sender-and-recipient)). If not, the whole transaction is ignored.
 
 Then every output is visited in ascending index order. An output is a candidate only if:
 
@@ -42,7 +42,15 @@ The payload must parse as in [§4](#4-wire-format). Anything else is silently ig
 
 ## 3. Sender and recipient
 
-**Sender.** The address that owns the output spent by `vin[0]`, proven by that spend. An indexer MUST derive it from the spent output's script (or from an equivalent check that the owner authorised this transaction). It MUST NOT infer it from data pushed in the scriptSig: a scriptSig can contain anyone's public key without their signature.
+**Sender.** The P2PKH owner of the output spent by `vin[0]`, **proven by that spend**. All of these must hold, or the whole transaction is ignored:
+
+| Rule | |
+|---|---|
+| `T-SENDER-1` | `vin[0].scriptSig` is exactly two data pushes, `<signature> <public key>`, with no other opcode and no witness. The key is 33 or 65 bytes. |
+| `T-SENDER-2` | The signature's type byte is `0x01` (`SIGHASH_ALL`). The sender has then signed every output, including the `OP_RETURN`, so a relayer cannot change the amount or the recipient. `NONE`, `SINGLE` and `ANYONECANPAY` are refused. |
+| `T-SENDER-3` | The key owns the spent output. An indexer that has the previous output MUST check it is exactly `OP_DUP OP_HASH160 <hash160(key)> OP_EQUALVERIFY OP_CHECKSIG` (the node has already verified the signature). An indexer that does not MUST verify the ECDSA signature against the transaction's legacy sighash, with that P2PKH script as the script code. Both give the same answer for any confirmed transaction. |
+
+The sender is `hash160(key)`. It MUST NOT be inferred from a public key that merely appears in the scriptSig: anyone can copy a key into a script that needs no signature, and an indexer that believed it would let them spend someone else's balance. A P2SH spender (multisig, Doginals-style scripts) is not supported in v1.
 
 **Recipient pairing.** `d`, `m` and `t` are bound to the first output **after** the `OP_RETURN` that is not itself an `OP_RETURN`. Then:
 
@@ -50,7 +58,7 @@ The payload must parse as in [§4](#4-wire-format). Anything else is silently ig
 |---|---|
 | `T-PAIR-1` | If there is no such output, the operation is void. |
 | `T-PAIR-2` | If that output holds less than **1 000 000 koinu (0.01 DOGE)**, the operation is void. The search does **not** continue to a later output. |
-| `T-PAIR-3` | If that output is not P2PKH or P2SH (no address), the operation is void. |
+| `T-PAIR-3` | If that output is not **P2PKH**, the operation is void. (A P2SH recipient could never spend what it received, because senders must be P2PKH, so it is refused rather than allowed to burn tokens.) |
 | `T-PAIR-4` | Pairing is per `OP_RETURN`. Two `OP_RETURN`s in a row both pair to the same following output. |
 
 `b` (burn) needs no recipient.
@@ -99,7 +107,7 @@ All checks happen in the order the outputs appear. A failed operation changes no
 Valid if, in addition to [§4](#4-wire-format):
 
 - `x` parses; `pm`, if present, parses and is ≤ `x`; `dw` and `dec`, if present, parse. (Any of these failing makes the deploy invalid.)
-- `l`, if present, parses and is ≤ `x`. **If it does not, it is treated as absent (no limit).** See [§9.1](#91-an-invalid-l-removes-the-mint-limit).
+- `l`, if present, parses and is ≤ `x`. **If it is present and does not, the deploy is invalid.** (An earlier build treated a bad `l` as "no limit", so a mistyped deploy got an unlimited per-mint cap.)
 - It is the **first successful deploy in this transaction**. A later `d` in the same transaction is ignored.
 - The paired recipient exists ([§3](#3-sender-and-recipient)).
 
@@ -140,52 +148,38 @@ So a mint or transfer outside the deploy transaction MUST carry `i`.
 
 Per asset: ÐA, ticker, max, limit (or none), decimals, window end (or none), minted, burned, deploy height, deploy txid, deployer. Per `(ÐA, address hash)`: an integer balance; zero balances are removed.
 
-Order: block height ascending, transaction index ascending, output index ascending. A later operation sees the effect of an earlier one, including inside one transaction. Reorgs are handled by undoing a block's records.
+Order: block height ascending, transaction index ascending, output index ascending. A later operation sees the effect of an earlier one, **including inside one block and inside one transaction**: balances *and* the token's `minted` / `burned` totals. (An earlier build read token totals from before the block, so two mints in the same block each saw the full remaining supply and could mint past `x`; vectors `SC-020` and `SC-021` pin the correct behaviour.) Reorgs are handled by undoing a block's records.
 
 ---
 
 ## 8. Conformance
 
-Run `npm test`. An implementation conforms if it produces the expected state for every vector in `vectors/conformance.json`. The vectors encode the behaviour in [§9](#9-sharp-edges-and-differences-from-the-draft); an implementation that fixes one of those edges will differ from them on purpose and should say so.
+Run `npm test`. An implementation conforms if it produces the expected state for every vector in `vectors/conformance.json`. The vectors include the hardening cases in [§9.1](#91-hardening-rule-changes): an implementation that does not reject them is not conformant.
 
 ---
 
-## 9. Sharp edges and differences from the draft
+## 9. Differences from the earlier draft and from early dogex builds
 
-These come from reading dogex against the draft in `dogenals/spec/protocols/treats/spec.md`.
+### 9.1 Hardening (rule changes)
 
-### 9.1 An invalid `l` removes the mint limit
+| Change | Why |
+|---|---|
+| Sender must be **proven** ([§3](#3-sender-and-recipient)) | Early builds took the sender from a public key pushed in the scriptSig, with no signature check. Spending a script that needs no signature while pushing someone else's key would have been believed (vectors `SC-016`, `SC-017`). |
+| `SIGHASH_ALL` required | A signature that does not cover the outputs lets a relayer rewrite the operation (`SC-018`). |
+| A present, invalid `l` rejects the deploy | It used to become "no limit" (`P-003`, `P-004`, `P-025`, `SC-014`). |
+| Recipients must be P2PKH | A P2SH recipient could not spend its balance (`SC-019`). |
+| Token totals are read from this block's pending state | Two mints in one block or transaction could exceed `x` (`SC-020`, `SC-021`); a same-transaction deploy-then-mint did not work (`SC-007`). |
 
-The draft says `l` MUST NOT exceed `x`. dogex treats an `l` that is missing, zero, malformed or larger than `x` as **absent**, so the token has no per-mint limit (vectors `P-003`, `P-004`, `SC-014`). A deployer who mistypes `l` gets an unlimited per-mint cap, not an error. **Recommended fix for v1.1:** reject the deploy when `l` is present and invalid.
+### 9.2 Behaviour the draft did not describe
 
-### 9.2 A malformed `i` is dropped, not rejected
-
-`i` that is not `digits:digits` is ignored and the operation then needs a same-transaction deploy to resolve (`P-013`, `P-014`).
-
-### 9.3 Pairing is looser than the draft's wording
-
-The draft says an operation binds to the output that "immediately follows". dogex binds to the first non-`OP_RETURN` output after it, and consecutive operations share that output (`SC-004`, `SC-005`). An under-dust output voids the operation without looking further (`SC-003`).
-
-### 9.4 Only P2PKH and P2SH recipients
-
-Any other script type has no address, so an operation paired to one is void (`SC-013`). The draft does not say this.
-
-### 9.5 Ticker is trimmed
-
-White space around the ticker is accepted and removed. The draft says only "1–8 alphanumeric".
-
-### 9.6 `dec` accepts leading zeros
-
-Unlike every other numeric field (`P-008`).
-
-### 9.7 Balances are keyed by hash, not by address type
-
-A P2PKH and a P2SH output with the same 20-byte hash would share a balance. Finding such a pair would be a hash collision, so this is theoretical.
-
----
+- A malformed `i` is dropped, not rejected; the operation then needs a same-transaction deploy to resolve (`P-013`, `P-014`).
+- Pairing binds to the first non-`OP_RETURN` output after the operation, not "the output that immediately follows"; consecutive operations share it (`SC-004`, `SC-005`); an under-dust output voids the operation without looking further (`SC-003`).
+- A non-P2PKH recipient voids the operation (`SC-013`, `SC-019`).
+- White space around the ticker is trimmed (`P-020`); `dec` accepts leading zeros (`P-008`).
+- Balances are keyed by hash160 alone. P2PKH is the only type that can hold or send a balance, so there is nothing to collide with.
 
 ## 10. Sources
 
-- dogex: `src/indexer/updater/treats.rs`, `src/treats_identity.rs`, `src/indexer/protocol_activation.rs`, `src/dogetag.rs` (payload extraction), `src/indexer/tx_context.rs` (address mapping).
+- dogex: `src/indexer/updater/treats.rs` (it runs this repo's `vectors/conformance.json` against the real indexer), `src/treats_identity.rs`, `src/indexer/protocol_activation.rs`, `src/dogetag.rs` (payload extraction), `src/indexer/tx_context.rs` (`proven_p2pkh_sender_hash160`).
 - Draft: `dogenals/spec/protocols/treats/{README,spec,IDENTITY,limitations}.md`.
 - Dogecoin Core relay limit: `MAX_OP_RETURN_RELAY = 83` script bytes (relay policy, not consensus).
