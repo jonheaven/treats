@@ -1,0 +1,9 @@
+{
+  "name": "treats",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "OgeTreats (p:dt) spec, reference ledger and test vectors",
+  "scripts": { "test": "node --test reference/" },
+  "engines": { "node": ">=18" }
+}
