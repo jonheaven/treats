@@ -49,7 +49,7 @@ Nothing here is required by the standard, but wallets and markets can treat any 
 
 - Every vector passes.
 - Your digest at a block you can check by hand matches dogex's.
-- You index from block **6,142,069** (mainnet activation) and have not applied any rule from an older dogex build (see the [changelog](../changelog.md)).
+- You index from block **6,494,000** (mainnet activation) and have not applied any rule from an older dogex build (see the [changelog](../changelog.md)).
 - You have re-indexed the Treats lane if you indexed it with a build before the hardening.
 
 Questions or disagreements about a rule belong in an issue on this repository, with a transaction id if there is one.

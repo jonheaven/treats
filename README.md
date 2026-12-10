@@ -18,7 +18,7 @@ This repository holds what was missing: a **written spec of what the indexer act
 | [docs/LAUNCH-CHECKLIST.md](docs/LAUNCH-CHECKLIST.md) | What is verified and what is not, before anyone says "ready to trade" |
 
 ```text
-vout 0  OP_RETURN  {"p":"dt","op":"t","t":"WOW","a":"500","i":"6142100:12"}
+vout 0  OP_RETURN  {"p":"dt","op":"t","t":"WOW","a":"500","i":"6494031:12"}
 vout 1  recipient address, at least 0.01 DOGE
 vin[0]  the sender, whose balance is debited
 ```

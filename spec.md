@@ -1,7 +1,7 @@
 # ÐogeTreats v1 specification
 
-**Status:** describes what the **dogex** indexer does (`src/indexer/updater/treats.rs`, `treats_identity.rs`, `tx_context.rs`) and is checked against the same test vectors that other indexers use. Where it differs from the earlier launch draft in `dogenals/spec`, [§9](#9-differences-from-the-earlier-draft-and-from-early-dogex-builds) lists the difference. **Hardening release:** the sender proof, the strict `l` rule, P2PKH-only recipients and same-block supply accounting below are rule changes from earlier dogex builds; a lane indexed by those builds must be re-indexed.
-**Marker:** `"p":"dt"` · **Container:** `OP_RETURN` · **Mainnet activation:** block **6 142 069**
+**Status:** describes what the **dogex** indexer does (`src/indexer/updater/treats.rs`, `treats_identity.rs`, `tx_context.rs`) and is checked against the same test vectors that other indexers use. Where it differs from the earlier launch draft, [§9](#9-differences-from-the-earlier-draft-and-from-early-dogex-builds) lists the difference. **Hardening release:** the sender proof, the strict `l` rule, P2PKH-only recipients and same-block supply accounting below are rule changes from earlier dogex builds; a lane indexed by those builds must be re-indexed.
+**Marker:** `"p":"dt"` · **Container:** `OP_RETURN` · **Mainnet activation:** block **6 494 000**
 **Checked by:** [`vectors/conformance.json`](vectors/conformance.json) and [`reference/treats.mjs`](reference/treats.mjs) (`npm test`).
 
 RFC 2119 words (MUST, SHOULD, MAY) are used as usual.
@@ -14,7 +14,7 @@ RFC 2119 words (MUST, SHOULD, MAY) are used as usual.
 
 | Concept | Meaning |
 |---|---|
-| **Asset** | One deploy. Identified by its **ÐA**, `"{block height}:{index of the deploy tx in its block}"`, for example `6142100:12`. |
+| **Asset** | One deploy. Identified by its **ÐA**, `"{block height}:{index of the deploy tx in its block}"`, for example `6494031:12`. |
 | **Ticker** | A display symbol, 1–8 ASCII letters or digits. **Not unique.** Two deploys may use the same ticker and are different assets. |
 | **Amounts** | Whole numbers of base units (`u128`). `dec` is display scale only. |
 | **Address** | The 20-byte hash of a P2PKH or P2SH output. A balance is keyed by `(ÐA, hash)`. |
@@ -27,7 +27,7 @@ The ledger is separate from DRC-20. A Treats balance and a DRC-20 balance never 
 
 A transaction is read only if **all** hold:
 
-1. Block height ≥ the activation height (mainnet **6 142 069**; dogex lets an environment variable override it for tests).
+1. Block height ≥ the activation height (mainnet **6 494 000**; dogex lets an environment variable override it for tests).
 2. It is not a coinbase and has at least one output.
 3. Its **sender** is proven ([§3](#3-sender-and-recipient)). If not, the whole transaction is ignored.
 
@@ -181,5 +181,5 @@ Run `npm test`. An implementation conforms if it produces the expected state for
 ## 10. Sources
 
 - dogex: `src/indexer/updater/treats.rs` (it runs this repo's `vectors/conformance.json` against the real indexer), `src/treats_identity.rs`, `src/indexer/protocol_activation.rs`, `src/dogetag.rs` (payload extraction), `src/indexer/tx_context.rs` (`proven_p2pkh_sender_hash160`).
-- Draft: `dogenals/spec/protocols/treats/{README,spec,IDENTITY,limitations}.md`.
+- The earlier launch draft (private notes), which this document supersedes.
 - Dogecoin Core relay limit: `MAX_OP_RETURN_RELAY = 83` script bytes (relay policy, not consensus).

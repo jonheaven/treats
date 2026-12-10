@@ -6,7 +6,7 @@
 
 import { createHash } from 'node:crypto';
 
-export const ACTIVATION_HEIGHT_MAINNET = 6_142_069;
+export const ACTIVATION_HEIGHT_MAINNET = 6_494_000;
 export const MAX_SCRIPT_LEN = 83; // Dogecoin Core's default OP_RETURN relay limit, in script bytes
 export const DUST_FLOOR_KOINU = 1_000_000; // 0.01 DOGE
 

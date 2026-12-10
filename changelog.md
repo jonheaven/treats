@@ -1,6 +1,9 @@
 # Changelog
 
-## 1.0.1, hardening
+## 1.0.1, hardening and restart
+
+- **Activation moved to block 6,494,000** (mainnet). Nothing before that height is part of the ledger. The one token deployed under the earlier rules is abandoned; indexers must not carry any earlier Treats state forward.
+- The default per-ticker proof-of-work setting for an earlier token is removed. Treats v1 has no proof-of-work.
 
 - **Sender must be proven** by the spend: strict `<sig> <pubkey>` scriptSig, `SIGHASH_ALL`, and either the previous output is that key's P2PKH or the signature verifies (spec §3).
 - A present, invalid `l` now rejects the deploy.
