@@ -13,21 +13,6 @@ export const DUST_FLOOR_KOINU = 1_000_000; // 0.01 DOGE
 const U128_MAX = (1n << 128n) - 1n;
 const U32_MAX = 0xffff_ffff;
 
-// Rust's str::trim() removes Unicode White_Space, which is not the same set as JS's String.trim()
-// (JS also strips U+FEFF). Use the Rust set.
-const RUST_WS_CODES = new Set([
-  0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x20, 0x85, 0xa0, 0x1680, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000,
-  ...Array.from({ length: 11 }, (_, i) => 0x2000 + i)
-]);
-function rustTrim(s) {
-  const chars = [...s];
-  let lo = 0;
-  let hi = chars.length;
-  while (lo < hi && RUST_WS_CODES.has(chars[lo].codePointAt(0))) lo++;
-  while (hi > lo && RUST_WS_CODES.has(chars[hi - 1].codePointAt(0))) hi--;
-  return chars.slice(lo, hi).join('');
-}
-
 const FORBIDDEN_KEYS = new Set([
   'deploy', 'mint', 'transfer', 'burn', 'tick', 'max', 'lim', 'amt', 'treat', 'dt', 'dogetreats', 'brc-20', 'drc-20'
 ]);
@@ -53,45 +38,82 @@ function parseU32Positive(v) {
   return n === 0n || n > BigInt(U32_MAX) ? null : Number(n);
 }
 
-/** dogex accepts leading zeros here ("05" is 5), unlike the other numeric fields. */
+/** `dec`: "0" to "18", no leading zero (v1.1). */
 function parseDecimals(v) {
-  if (typeof v !== 'string' || !/^[0-9]+$/.test(v)) return null;
-  const n = BigInt(v);
-  return n > 18n ? null : Number(n);
+  if (typeof v !== 'string' || !/^(1[0-8]|[0-9])$/.test(v)) return null;
+  return Number(v);
 }
 
-/** Ticker: trimmed, 1–8 ASCII letters or digits. Returns [lowercase key, display]. */
+/** Ticker: exactly 1–8 ASCII letters or digits, no trimming. Returns [lowercase key, display]. */
 export function normalizeTicker(raw) {
-  const t = rustTrim(raw);
-  if (t.length < 1 || t.length > 8 || !/^[A-Za-z0-9]+$/.test(t)) return null;
-  return [t.toLowerCase(), t];
+  if (raw.length < 1 || raw.length > 8 || !/^[A-Za-z0-9]+$/.test(raw)) return null;
+  return [raw.toLowerCase(), raw];
 }
 
-/** `block:tx`, digits only, no leading zeros. */
+/** `block:tx`, digits only, no leading zeros, no trimming. */
 export function validateAssetId(raw) {
-  const s = rustTrim(raw);
-  const m = /^([0-9]+):([0-9]+)$/.exec(s);
+  const m = /^([0-9]+):([0-9]+)$/.exec(raw);
   if (!m) return null;
   if ((m[1].length > 1 && m[1].startsWith('0')) || (m[2].length > 1 && m[2].startsWith('0'))) return null;
-  return s;
+  return raw;
+}
+
+/**
+ * T-CANON (v1.1): the payload is a flat object of string pairs in canonical compact form:
+ *   {"k":"v","k":"v",...}
+ * Every byte is printable ASCII 0x20-0x7E; no backslash (so no escapes); no white space outside
+ * strings; every value is a string; no key appears twice. Returns a plain object or null.
+ * This grammar is what JSON.stringify emits for such an object, and it can be parsed identically
+ * in any language without a JSON library, so no two indexers can disagree on escapes, surrogates,
+ * duplicate keys, number forms or Unicode white space.
+ */
+const CANON_RE = /^\{"[^"\\]*":"[^"\\]*"(?:,"[^"\\]*":"[^"\\]*")*\}$/;
+export function parseCanonical(payload) {
+  for (const b of payload) if (b < 0x20 || b > 0x7e) return null;
+  const text = String.fromCharCode(...payload);
+  if (!CANON_RE.test(text)) return null;
+  const obj = Object.create(null);
+  for (const m of text.matchAll(/"([^"\\]*)":"([^"\\]*)"/g)) {
+    if (Object.prototype.hasOwnProperty.call(obj, m[1])) return null;
+    obj[m[1]] = m[2];
+  }
+  return obj;
+}
+
+/**
+ * T-SCRIPT (v1.1): the payload of an OP_RETURN script. The script must start with OP_RETURN and
+ * then hold only data pushes (opcodes 0x00-0x4e) that decode completely. Any other opcode, or a
+ * push that runs past the end of the script, makes the output not a candidate. Returns the
+ * concatenated push data, or null.
+ */
+export function payloadFromScript(script) {
+  if (script.length === 0 || script[0] !== 0x6a) return null;
+  const out = [];
+  let i = 1;
+  while (i < script.length) {
+    const op = script[i++];
+    let n;
+    if (op <= 0x4b) n = op;
+    else if (op === 0x4c) { if (i + 1 > script.length) return null; n = script[i]; i += 1; }
+    else if (op === 0x4d) { if (i + 2 > script.length) return null; n = script[i] | (script[i + 1] << 8); i += 2; }
+    else if (op === 0x4e) { if (i + 4 > script.length) return null; n = (script[i] | (script[i + 1] << 8) | (script[i + 2] << 16)) + script[i + 3] * 0x1000000; i += 4; }
+    else return null;
+    if (i + n > script.length) return null;
+    for (let k = 0; k < n; k++) out.push(script[i + k]);
+    i += n;
+  }
+  return out.length ? Uint8Array.from(out) : null;
 }
 
 /** Parse one OP_RETURN payload. Returns an operation object or null. Amounts are BigInt. */
 export function parseOp(payload) {
-  let v;
-  try {
-    v = JSON.parse(new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(payload));
-  } catch {
-    return null;
-  }
-  if (v === null || typeof v !== 'object' || Array.isArray(v)) return null;
+  const v = parseCanonical(payload);
+  if (v === null) return null;
   const keys = Object.keys(v);
   if (keys.some((k) => FORBIDDEN_KEYS.has(k))) return null;
   if (v.p !== 'dt') return null;
-  if (typeof v.op !== 'string') return null;
   const allowed = ALLOWED_KEYS[v.op];
   if (!allowed || keys.some((k) => !allowed.includes(k))) return null;
-  if (typeof v.t !== 'string') return null;
   const tk = normalizeTicker(v.t);
   if (!tk) return null;
   const [tick, display] = tk;
@@ -126,12 +148,18 @@ export function parseOp(payload) {
 
   const amt = parsePositive(v.a);
   if (amt === null) return null;
-  // An `i` that is present but not `digits:digits` is treated as absent.
-  const assetId = has('i') && typeof v.i === 'string' ? validateAssetId(v.i) : null;
+  // v1.1: an `i` that is present but not `digits:digits` rejects the operation.
+  let assetId = null;
+  if (has('i')) {
+    assetId = validateAssetId(v.i);
+    if (assetId === null) return null;
+  }
   return { op: v.op, tick, amt, assetId };
 }
 
 /** The Treats script length of a payload sent as one push: OP_RETURN + push prefix + data. */
+export const hexToBytes = (h) => Uint8Array.from(h.match(/../g) ?? [], (x) => parseInt(x, 16));
+
 export const scriptLen = (payloadLen) => 1 + (payloadLen <= 75 ? 1 : 2) + payloadLen;
 
 /**
@@ -140,6 +168,7 @@ export const scriptLen = (payloadLen) => 1 + (payloadLen <= 75 ? 1 : 2) + payloa
  *            when it is not proven (P2SH spender, a pubkey pushed beside a script that needs no
  *            signature, a signature by another key, SIGHASH_NONE/SINGLE/ANYONECANPAY, ...)
  *   outputs  { data: Uint8Array | string } an OP_RETURN with one push
+ *            { script: hex string }          a raw OP_RETURN script (T-SCRIPT applies)
  *            { addr: string, value: number } a P2PKH output
  *            { p2sh: string, value: number } a P2SH output (never a recipient)
  *            { other: true, value: number }  any other script (never a recipient)
@@ -163,7 +192,7 @@ function debit(s, assetId, addr, n) {
 function paired(tx, vout) {
   for (let i = vout + 1; i < tx.outputs.length; i++) {
     const o = tx.outputs[i];
-    if ('data' in o) continue;
+    if ('data' in o || 'script' in o) continue;
     if (o.value < DUST_FLOOR_KOINU) return null;
     return o.addr ?? null; // only P2PKH outputs carry `addr`; P2SH and other scripts pair to nothing
   }
@@ -185,9 +214,17 @@ export function applyTx(s, tx) {
   let sawDeploy = false;
 
   tx.outputs.forEach((out, vout) => {
-    if (!('data' in out)) return;
-    const payload = typeof out.data === 'string' ? new TextEncoder().encode(out.data) : out.data;
-    if (scriptLen(payload.length) > MAX_SCRIPT_LEN) return;
+    if (!('data' in out) && !('script' in out)) return;
+    let payload;
+    if ('script' in out) {
+      const script = typeof out.script === 'string' ? hexToBytes(out.script) : out.script;
+      if (script.length > MAX_SCRIPT_LEN) return;
+      payload = payloadFromScript(script);
+      if (payload === null) return;
+    } else {
+      payload = typeof out.data === 'string' ? new TextEncoder().encode(out.data) : out.data;
+      if (scriptLen(payload.length) > MAX_SCRIPT_LEN) return;
+    }
     const op = parseOp(payload);
     if (!op) return;
 

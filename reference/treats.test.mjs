@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { applyTx, newState, parseOp, scriptLen, stateDigest, stateDump, MAX_SCRIPT_LEN } from './treats.mjs';
+import { applyTx, hexToBytes, newState, parseOp, payloadFromScript, scriptLen, stateDigest, stateDump, MAX_SCRIPT_LEN } from './treats.mjs';
 
 const vectors = JSON.parse(readFileSync(new URL('../vectors/conformance.json', import.meta.url), 'utf8'));
 const enc = (s) => new TextEncoder().encode(s);
@@ -66,16 +66,16 @@ test('the script limit is 83 bytes: an 80-byte payload fits, 81 does not', () =>
   }
 });
 
-test('ticker trimming uses the Unicode White_Space set, so a leading BOM is not trimmed', () => {
-  const bom = parseOp(enc('{"p":"dt","op":"t","t":"﻿WOW","a":"1"}'));
-  assert.equal(bom, null);
-  const nbsp = parseOp(enc('{"p":"dt","op":"t","t":" WOW ","a":"1"}'));
-  assert.equal(nbsp.tick, 'wow');
-});
+for (const v of vectors.scripts) {
+  test(`${v.id} ${v.name}`, () => {
+    const got = payloadFromScript(hexToBytes(v.script));
+    assert.equal(got === null ? null : new TextDecoder().decode(got), v.payload);
+  });
+}
 
-test('a duplicate JSON key takes the last value', () => {
-  const op = parseOp(enc('{"p":"dt","op":"t","t":"A","a":"1","a":"2"}'));
-  assert.equal(op.amt, 2n);
+test('T-CANON matches JSON.stringify for every payload our builders emit', () => {
+  const obj = { p: 'dt', op: 'd', t: 'WOW', x: '1000', l: '10', pm: '5', dw: '100', dec: '2' };
+  assert.notEqual(parseOp(enc(JSON.stringify(obj))), null);
 });
 
 test('invalid UTF-8 is not an operation', () => {

@@ -1,5 +1,5 @@
 {
-  "note": "Payloads are UTF-8 JSON in a single OP_RETURN push. Amounts are strings. Expected values were derived by hand from spec.md and are checked both by reference/treats.mjs and by the dogex indexer (which signs real transactions for them). A tx with sender null has no proven sender; \"attempt\" says how the test builds it.",
+  "note": "Payloads are canonical compact JSON (T-CANON, v1.1) in an OP_RETURN. `scripts` vectors give a raw script hex and the payload it yields (null = output ignored, T-SCRIPT). Amounts are strings. Expected values were derived by hand from spec.md and are checked both by reference/treats.mjs and by the dogex indexer (which signs real transactions for them). A tx with sender null has no proven sender; \"attempt\" says how the test builds it.",
   "parse": [
     {
       "id": "P-001",
@@ -63,7 +63,7 @@
     },
     {
       "id": "P-008",
-      "name": "decimals 18 ok, 19 rejected, leading zero allowed",
+      "name": "decimals 0-18 ok, 19 rejected, leading zero rejected (v1.1)",
       "payloads": [
         {
           "payload": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"A\",\"x\":\"10\",\"dec\":\"18\"}",
@@ -75,7 +75,11 @@
         },
         {
           "payload": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"A\",\"x\":\"10\",\"dec\":\"05\"}",
-          "dec": 5
+          "dec": null
+        },
+        {
+          "payload": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"A\",\"x\":\"10\",\"dec\":\"0\"}",
+          "dec": 0
         }
       ]
     },
@@ -110,25 +114,15 @@
     },
     {
       "id": "P-013",
-      "name": "malformed asset id is dropped, the op still parses",
+      "name": "malformed asset id rejects the operation (v1.1)",
       "payload": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"1\",\"i\":\"abc\"}",
-      "expect": {
-        "op": "m",
-        "tick": "wow",
-        "amt": "1",
-        "assetId": null
-      }
+      "expect": null
     },
     {
       "id": "P-014",
-      "name": "asset id with a leading zero is dropped",
+      "name": "asset id with a leading zero rejects the operation (v1.1)",
       "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"1\",\"i\":\"06494031:1\"}",
-      "expect": {
-        "op": "t",
-        "tick": "wow",
-        "amt": "1",
-        "assetId": null
-      }
+      "expect": null
     },
     {
       "id": "P-015",
@@ -167,14 +161,9 @@
     },
     {
       "id": "P-020",
-      "name": "ticker is trimmed",
+      "name": "ticker is not trimmed: white space makes it invalid (v1.1)",
       "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\" WOW \",\"a\":\"1\"}",
-      "expect": {
-        "op": "t",
-        "tick": "wow",
-        "amt": "1",
-        "assetId": null
-      }
+      "expect": null
     },
     {
       "id": "P-021",
@@ -257,6 +246,124 @@
         "dw": null,
         "dec": 0
       }
+    },
+    {
+      "id": "P-027",
+      "name": "T-CANON: white space outside strings is rejected",
+      "payloads": [
+        {
+          "payload": "{\"p\": \"dt\",\"op\":\"t\",\"t\":\"A\",\"a\":\"1\"}",
+          "ok": false
+        },
+        {
+          "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"A\",\"a\":\"1\"} ",
+          "ok": false
+        },
+        {
+          "payload": " {\"p\":\"dt\",\"op\":\"t\",\"t\":\"A\",\"a\":\"1\"}",
+          "ok": false
+        },
+        {
+          "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"A\",\"a\":\"1\"}",
+          "ok": true
+        }
+      ]
+    },
+    {
+      "id": "P-028",
+      "name": "T-CANON: any backslash escape is rejected, even one that decodes to a valid value",
+      "payloads": [
+        {
+          "payload": "{\"p\":\"\\u0064t\",\"op\":\"t\",\"t\":\"A\",\"a\":\"1\"}",
+          "ok": false
+        },
+        {
+          "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"A\",\"a\":\"\\u0031\"}",
+          "ok": false
+        }
+      ]
+    },
+    {
+      "id": "P-029",
+      "name": "T-CANON: a lone surrogate escape is rejected (JSON libraries disagree on it)",
+      "payloads": [
+        {
+          "payload": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"A\",\"a\":\"1\",\"i\":\"\\ud800\"}",
+          "ok": false
+        }
+      ]
+    },
+    {
+      "id": "P-030",
+      "name": "T-CANON: a duplicate key rejects the payload",
+      "payloads": [
+        {
+          "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"A\",\"a\":\"1\",\"a\":\"2\"}",
+          "ok": false
+        },
+        {
+          "payload": "{\"p\":\"dt\",\"p\":\"dt\",\"op\":\"t\",\"t\":\"A\",\"a\":\"1\"}",
+          "ok": false
+        }
+      ]
+    },
+    {
+      "id": "P-031",
+      "name": "T-CANON: non-ASCII bytes and control bytes are rejected",
+      "payloads": [
+        {
+          "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"Å\",\"a\":\"1\"}",
+          "ok": false
+        },
+        {
+          "payload": "﻿{\"p\":\"dt\",\"op\":\"t\",\"t\":\"A\",\"a\":\"1\"}",
+          "ok": false
+        },
+        {
+          "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"A\u0000\",\"a\":\"1\"}",
+          "ok": false
+        },
+        {
+          "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"A\t\",\"a\":\"1\"}",
+          "ok": false
+        }
+      ]
+    },
+    {
+      "id": "P-032",
+      "name": "T-CANON: every value must be a string",
+      "payloads": [
+        {
+          "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"A\",\"a\":1}",
+          "ok": false
+        },
+        {
+          "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"A\",\"a\":\"1\",\"i\":null}",
+          "ok": false
+        },
+        {
+          "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"A\",\"a\":[\"1\"]}",
+          "ok": false
+        },
+        {
+          "payload": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"A\",\"x\":\"10\",\"dec\":5}",
+          "ok": false
+        }
+      ]
+    },
+    {
+      "id": "P-033",
+      "name": "T-CANON: an empty object or trailing comma is rejected",
+      "payloads": [
+        {
+          "payload": "{}",
+          "ok": false
+        },
+        {
+          "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"A\",\"a\":\"1\",}",
+          "ok": false
+        }
+      ]
     }
   ],
   "scenarios": [
@@ -1335,6 +1442,143 @@
           "6494031:1|dave": "60"
         }
       }
+    },
+    {
+      "id": "SC-023",
+      "name": "a mint whose i holds an escape is not applied, even after a same-tx deploy",
+      "txs": [
+        {
+          "height": 6494031,
+          "txIndex": 1,
+          "txid": "t1",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"1000\"}"
+            },
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"5\",\"i\":\"\\ud800\"}"
+            },
+            {
+              "addr": "alice",
+              "value": 1000000
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "tokenCount": 1,
+        "balances": {},
+        "tokens": {
+          "6494031:1": {
+            "minted": "0"
+          }
+        }
+      }
+    },
+    {
+      "id": "SC-024",
+      "name": "a raw script with a stray opcode is ignored; a clean multi-push one is read",
+      "txs": [
+        {
+          "height": 6494031,
+          "txIndex": 1,
+          "txid": "t1",
+          "sender": "alice",
+          "outputs": [
+            {
+              "script": "6a327b2270223a226474222c226f70223a2264222c2274223a22574f57222c2278223a22313030222c22706d223a22313030227d75"
+            },
+            {
+              "addr": "alice",
+              "value": 1000000
+            }
+          ]
+        },
+        {
+          "height": 6494031,
+          "txIndex": 2,
+          "txid": "t2",
+          "sender": "alice",
+          "outputs": [
+            {
+              "script": "6a137b2270223a226474222c226f70223a2264222c1f2274223a22574f57222c2278223a22313030222c22706d223a22313030227d"
+            },
+            {
+              "addr": "alice",
+              "value": 1000000
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "tokenCount": 1,
+        "balances": {
+          "6494031:2|alice": "100"
+        }
+      }
+    }
+  ],
+  "scripts": [
+    {
+      "id": "S-001",
+      "name": "one push",
+      "script": "6a237b2270223a226474222c226f70223a2274222c2274223a2241222c2261223a2231227d",
+      "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"A\",\"a\":\"1\"}"
+    },
+    {
+      "id": "S-002",
+      "name": "two pushes are concatenated",
+      "script": "6a0a7b2270223a226474222c19226f70223a2274222c2274223a2241222c2261223a2231227d",
+      "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"A\",\"a\":\"1\"}"
+    },
+    {
+      "id": "S-003",
+      "name": "OP_PUSHDATA1 push",
+      "script": "6a4c237b2270223a226474222c226f70223a2274222c2274223a2241222c2261223a2231227d",
+      "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"A\",\"a\":\"1\"}"
+    },
+    {
+      "id": "S-004",
+      "name": "an empty push (OP_0) contributes nothing",
+      "script": "6a00237b2270223a226474222c226f70223a2274222c2274223a2241222c2261223a2231227d",
+      "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"A\",\"a\":\"1\"}"
+    },
+    {
+      "id": "S-005",
+      "name": "OP_1..OP_16 is not a data push: output ignored",
+      "script": "6a51237b2270223a226474222c226f70223a2274222c2274223a2241222c2261223a2231227d",
+      "payload": null
+    },
+    {
+      "id": "S-006",
+      "name": "any other opcode after OP_RETURN: output ignored",
+      "script": "6a237b2270223a226474222c226f70223a2274222c2274223a2241222c2261223a2231227d75",
+      "payload": null
+    },
+    {
+      "id": "S-007",
+      "name": "a push that runs past the end: output ignored",
+      "script": "6a237b2270223a226474222c226f70223a2274222c2274223a2241222c2261223a2231227d056162",
+      "payload": null
+    },
+    {
+      "id": "S-008",
+      "name": "truncated OP_PUSHDATA1 length byte: output ignored",
+      "script": "6a237b2270223a226474222c226f70223a2274222c2274223a2241222c2261223a2231227d4c",
+      "payload": null
+    },
+    {
+      "id": "S-009",
+      "name": "not an OP_RETURN",
+      "script": "237b2270223a226474222c226f70223a2274222c2274223a2241222c2261223a2231227d",
+      "payload": null
+    },
+    {
+      "id": "S-010",
+      "name": "OP_RETURN alone",
+      "script": "6a",
+      "payload": null
     }
   ]
 }

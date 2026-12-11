@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0, canonical wire form
+
+- **`T-CANON`:** a payload must be canonical compact JSON: printable ASCII only, no backslash (no escapes), no white space outside strings, every value a string, no duplicate key. Closes a real split: a mint whose `i` was a lone surrogate escape was applied by the JavaScript reference and ignored by dogex.
+- **`T-SCRIPT`:** after `OP_RETURN`, only complete data pushes (`0x00`–`0x4e`). Any other opcode or a truncated push makes the output not a candidate.
+- Ticker and `i` are no longer trimmed. A present but malformed `i` rejects the operation. `dec` has no leading zero.
+- New vectors: `P-027`–`P-033`, script vectors `S-001`–`S-010`, scenarios `SC-023`, `SC-024`. Updated: `P-008`, `P-013`, `P-014`, `P-020`.
+- Fair-launch guidance (spec §9.0.1): set `l` for public mints; curve launches premine to the vault.
+- Applies from the same activation height, 6,494,000: no `p:"dt"` payload was mined between activation and this release.
+
 ## 1.0.1, hardening and restart
 
 - **Activation moved to block 6,494,000** (mainnet). Nothing before that height is part of the ledger. The one token deployed under the earlier rules is abandoned; indexers must not carry any earlier Treats state forward.

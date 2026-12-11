@@ -5,7 +5,7 @@ For indexer operators. The rules are in [spec.md](../spec.md); this is the order
 ## 1. Build order
 
 1. **Read each transaction's `OP_RETURN` outputs in output order.** Keep only scripts of at most 83 bytes. The payload is every data push after `OP_RETURN` joined together.
-2. **Parse strictly** ([spec §4](../spec.md#4-wire-format)). Exact key sets per op, string amounts, no leading zeros, `p` is `"dt"`. Run `vectors/conformance.json` → `parse` against your parser first; it has 26 cases.
+2. **Parse strictly** ([spec §4](../spec.md#4-wire-format)). Check the canonical form (`T-CANON`) on the raw bytes **before** any JSON library sees them: printable ASCII, no backslash, no white space outside strings, string values only, no duplicate key. Then exact key sets per op, no leading zeros, `p` is `"dt"`. Extract the payload with `T-SCRIPT` (complete data pushes only). Run `vectors/conformance.json` → `parse` and `scripts` against your parser first.
 3. **Prove the sender, but only when you need it.** Do this after you have a valid operation, not for every transaction. [spec §3](../spec.md#3-sender-and-recipient), rules `T-SENDER-1..3`. This is the step that matters most. See §2 below.
 4. **Pair the recipient** (`T-PAIR-1..4`): first later non-`OP_RETURN` output, at least 0.01 DOGE, P2PKH only.
 5. **Apply the four operations** in output order, reading state that includes everything earlier in the same transaction *and the same block* ([spec §5–§7](../spec.md#5-operations)).

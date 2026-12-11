@@ -1,6 +1,6 @@
-# ÐogeTreats v1 specification
+# ÐogeTreats v1.1 specification
 
-**Status:** describes what the **dogex** indexer does (`src/indexer/updater/treats.rs`, `treats_identity.rs`, `tx_context.rs`) and is checked against the same test vectors that other indexers use. Where it differs from the earlier launch draft, [§9](#9-differences-from-the-earlier-draft-and-from-early-dogex-builds) lists the difference. **Hardening release:** the sender proof, the strict `l` rule, P2PKH-only recipients and same-block supply accounting below are rule changes from earlier dogex builds; a lane indexed by those builds must be re-indexed.
+**Status:** describes what the **dogex** indexer does (`src/indexer/updater/treats.rs`, `treats_identity.rs`, `tx_context.rs`) and is checked against the same test vectors that other indexers use. Where it differs from the earlier launch draft, [§9](#9-differences-from-the-earlier-draft-and-from-early-dogex-builds) lists the difference. **Hardening release:** the sender proof, the strict `l` rule, P2PKH-only recipients and same-block supply accounting below are rule changes from earlier dogex builds; a lane indexed by those builds must be re-indexed. **v1.1** adds the canonical wire form (`T-CANON`), clean scripts (`T-SCRIPT`), no ticker trimming and a strict `i` ([§9.0](#90-v11-canonical-wire-form)). No `p:"dt"` payload had been mined between the activation height and the v1.1 release, so v1.1 applies from the same activation height and there is one ledger.
 **Marker:** `"p":"dt"` · **Container:** `OP_RETURN` · **Mainnet activation:** block **6 494 000**
 **Checked by:** [`vectors/conformance.json`](vectors/conformance.json) and [`reference/treats.mjs`](reference/treats.mjs) (`npm test`).
 
@@ -33,8 +33,9 @@ A transaction is read only if **all** hold:
 
 Then every output is visited in ascending index order. An output is a candidate only if:
 
-- it is an `OP_RETURN` whose **whole script is at most 83 bytes** (Dogecoin Core's default relay limit: `OP_RETURN`, a push prefix, and up to 80 data bytes when sent as one push); and
-- its **payload**, the concatenation of every data push after the `OP_RETURN` (opcodes that are not pushes are skipped), is not empty.
+- it is an `OP_RETURN` whose **whole script is at most 83 bytes** (Dogecoin Core's default relay limit: `OP_RETURN`, a push prefix, and up to 80 data bytes when sent as one push);
+- **`T-SCRIPT`:** after the `OP_RETURN` byte (`0x6a`) the script holds **only data pushes**, opcodes `0x00`–`0x4e` (direct pushes, `OP_PUSHDATA1/2/4`; `OP_0` pushes nothing), and every push decodes completely. Any other opcode, including `OP_1`–`OP_16` and `OP_1NEGATE`, or a push or length prefix that runs past the end of the script, makes the output **not a candidate**. (Earlier text said non-push opcodes were skipped; libraries disagree on what counts as a push and on what to do with a truncated push, so v1.1 refuses both.) and
+- its **payload**, the concatenation of the push data in order, is not empty.
 
 The payload must parse as in [§4](#4-wire-format). Anything else is silently ignored, and an ignored output does not affect the others.
 
@@ -67,7 +68,15 @@ The sender is `hash160(key)`. It MUST NOT be inferred from a public key that mer
 
 ## 4. Wire format
 
-Compact JSON in one `OP_RETURN`. The payload must be valid UTF-8 JSON and an object. If a key appears twice, the last value wins.
+**`T-CANON` (canonical compact form).** The payload MUST match this grammar exactly, byte for byte:
+
+```
+payload = "{" pair *( "," pair ) "}"
+pair    = DQUOTE str DQUOTE ":" DQUOTE str DQUOTE
+str     = *( %x20-21 / %x23-5B / %x5D-7E )   ; printable ASCII except " and \
+```
+
+So: every byte is printable ASCII (`0x20`–`0x7E`); there is **no backslash anywhere** (no escapes, so no `\u` forms and no surrogates); **no white space outside strings**; every value is a **string** (no numbers, `null`, arrays or objects); and **no key appears twice** (a duplicate key makes the payload invalid). This is exactly what `JSON.stringify` emits for a flat object of strings, so wallets need do nothing special, and any language can parse it with a few lines and no JSON library. It closes every place where JSON libraries disagree: lone surrogates (JavaScript accepts `"\ud800"`, serde rejects it), duplicate keys, number forms, a byte-order mark and Unicode white space.
 
 | Key | Used by | Meaning |
 |---|---|---|
@@ -84,15 +93,15 @@ Compact JSON in one `OP_RETURN`. The payload must be valid UTF-8 JSON and an obj
 
 **Allowed keys per op are exact:** `d` = `p op t x l pm dw dec`; `m`, `t`, `b` = `p op t a i`. Any other key makes the whole payload invalid. The keys `deploy mint transfer burn tick max lim amt treat dt dogetreats brc-20 drc-20` are explicitly forbidden (so a BRC-20 or DRC-20 message is never read as Treats).
 
-**Ticker (`t`).** Trimmed of Unicode white space (the Rust `str::trim` set; a byte-order mark is *not* white space), then 1–8 ASCII letters or digits. Compared lower-cased; the original case is kept for display.
+**Ticker (`t`).** Exactly 1–8 ASCII letters or digits, **not trimmed** (a space makes it invalid). Compared lower-cased; the original case is kept for display. Tickers are not unique: a wallet or market MUST show the ÐA next to the ticker and MUST NOT resolve a ticker to an asset by name alone.
 
 **Positive integers (`x`, `l`, `pm`, `a`).** A JSON **string** of ASCII digits, no sign, no leading zero, value from 1 to 2¹²⁸−1. A JSON number is not accepted.
 
 **`dw`.** The same grammar, but at most 2³²−1.
 
-**`dec`.** A string of ASCII digits with value 0–18. Leading zeros are accepted here (`"05"` is 5).
+**`dec`.** `"0"` to `"18"`, no leading zero (`"05"` is invalid, and so is the deploy).
 
-**`i`.** `digits:digits`, no leading zeros, after the same trim as the ticker. If `i` is present but not of that form it is **treated as absent**; the operation is not rejected for it.
+**`i`.** `digits:digits`, no leading zeros, not trimmed. If `i` is present but not of that form, **the operation is invalid** (v1.0 treated it as absent, which let a mistyped id silently fall back to a same-transaction deploy).
 
 **Size.** Typical sizes: transfer about 39 bytes, deploy with premine about 66. There is no room for fields beyond these.
 
@@ -137,8 +146,8 @@ Valid if the asset resolves and the sender's balance ≥ `a`. Effect: sender −
 
 ## 6. Asset resolution
 
-- With a valid `i`: it matches if the asset was deployed **earlier in this same transaction** with that ÐA and the same ticker, or if an asset with that ÐA exists and its ticker is the operation's ticker.
-- Without `i` (or with an invalid one): it matches only an asset deployed **earlier in this same transaction** with that ticker.
+- With `i`: it matches if the asset was deployed **earlier in this same transaction** with that ÐA and the same ticker, or if an asset with that ÐA exists and its ticker is the operation's ticker.
+- Without `i`: it matches only an asset deployed **earlier in this same transaction** with that ticker.
 
 So a mint or transfer outside the deploy transaction MUST carry `i`.
 
@@ -154,11 +163,25 @@ Order: block height ascending, transaction index ascending, output index ascendi
 
 ## 8. Conformance
 
-Run `npm test`. An implementation conforms if it produces the expected state for every vector in `vectors/conformance.json`. The vectors include the hardening cases in [§9.1](#91-hardening-rule-changes): an implementation that does not reject them is not conformant.
+Run `npm test`. An implementation conforms if it produces the expected state for every vector in `vectors/conformance.json`, and the expected payload (or none) for every entry in its `scripts` list. The vectors include the hardening cases in [§9.1](#91-hardening-rule-changes): an implementation that does not reject them is not conformant.
 
 ---
 
 ## 9. Differences from the earlier draft and from early dogex builds
+
+### 9.0 v1.1 canonical wire form
+
+| Change | Why |
+|---|---|
+| `T-CANON`: canonical compact JSON, ASCII only, no escapes, strings only, no duplicate keys | JSON libraries disagree on lone surrogates, duplicate keys and white space. A deploy plus a mint whose `i` was `"\ud800"` was a mint in the JavaScript reference and nothing in dogex (`P-027`–`P-033`, `SC-023`). |
+| `T-SCRIPT`: only data pushes after `OP_RETURN`, all complete | What is a "push" (`OP_1`–`OP_16`?) and what a truncated push means differed by library (`S-001`–`S-010`, `SC-024`). |
+| Ticker and `i` are not trimmed | The trim set differed between Rust and JavaScript (U+FEFF, U+0085). With ASCII-only payloads trimming bought nothing (`P-020`). |
+| A present, malformed `i` rejects the operation | It used to be dropped (`P-013`, `P-014`). |
+| `dec` has no leading zero | One spelling per value (`P-008`). |
+
+### 9.0.1 Guidance for fair launches (not a rule)
+
+A deploy with no `l` lets the first minter take the whole supply in one transaction. A public fair mint SHOULD set `l`. A bonding-curve launch SHOULD put the supply in `pm` to the curve's vault and SHOULD NOT also open a public mint. The vault and its signer are outside this protocol: Treats proves who owns what, not that a curve paid fairly.
 
 ### 9.1 Hardening (rule changes)
 
@@ -172,10 +195,8 @@ Run `npm test`. An implementation conforms if it produces the expected state for
 
 ### 9.2 Behaviour the draft did not describe
 
-- A malformed `i` is dropped, not rejected; the operation then needs a same-transaction deploy to resolve (`P-013`, `P-014`).
 - Pairing binds to the first non-`OP_RETURN` output after the operation, not "the output that immediately follows"; consecutive operations share it (`SC-004`, `SC-005`); an under-dust output voids the operation without looking further (`SC-003`).
 - A non-P2PKH recipient voids the operation (`SC-013`, `SC-019`).
-- White space around the ticker is trimmed (`P-020`); `dec` accepts leading zeros (`P-008`).
 - Balances are keyed by hash160 alone. P2PKH is the only type that can hold or send a balance, so there is nothing to collide with.
 
 ## 10. Sources
