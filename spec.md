@@ -31,6 +31,8 @@ A transaction is read only if **all** hold:
 2. It is not a coinbase and has at least one output.
 3. Its **sender** is proven ([§3](#3-sender-and-recipient)). If not, the whole transaction is ignored.
 
+An **`OP_RETURN` output** is any output whose script starts with the byte `0x6a`, whatever its length or contents. A **P2PKH output** is exactly the 25-byte script `76 a9 14 <20-byte hash> 88 ac`. A **data push** is an opcode from `0x00` to `0x4e` with all of its bytes present: `OP_0` is an empty push, and `OP_PUSHDATA1/2/4` count even where a shorter encoding exists. These three definitions are used everywhere below.
+
 Then every output is visited in ascending index order. An output is a candidate only if:
 
 - it is an `OP_RETURN` whose **whole script is at most 83 bytes** (Dogecoin Core's default relay limit: `OP_RETURN`, a push prefix, and up to 80 data bytes when sent as one push);
@@ -47,11 +49,11 @@ The payload must parse as in [§4](#4-wire-format). Anything else is silently ig
 
 | Rule | |
 |---|---|
-| `T-SENDER-1` | `vin[0].scriptSig` is exactly two data pushes, `<signature> <public key>`, with no other opcode and no witness. The key is 33 or 65 bytes. |
-| `T-SENDER-2` | The signature's type byte is `0x01` (`SIGHASH_ALL`). The sender has then signed every output, including the `OP_RETURN`, so a relayer cannot change the amount or the recipient. `NONE`, `SINGLE` and `ANYONECANPAY` are refused. |
+| `T-SENDER-1` | `vin[0].scriptSig` is exactly two data pushes, `<signature> <public key>`, with no other opcode and no witness. The key is 33 or 65 bytes; the signature is at least 2 bytes. An extra `OP_0` is a third push, so the input is refused. |
+| `T-SENDER-2` | The signature's type byte (its last byte) is exactly `0x01` (`SIGHASH_ALL`). The sender has then signed every output, including the `OP_RETURN`, so a relayer cannot change the amount or the recipient. `NONE`, `SINGLE` and `ANYONECANPAY` are refused, and so is every other byte, including values such as `0x41` that legacy validation would treat like `ALL`. |
 | `T-SENDER-3` | The key owns the spent output. An indexer that has the previous output MUST check it is exactly `OP_DUP OP_HASH160 <hash160(key)> OP_EQUALVERIFY OP_CHECKSIG` (the node has already verified the signature). An indexer that does not MUST verify the ECDSA signature against the transaction's legacy sighash, with that P2PKH script as the script code. Both give the same answer for any confirmed transaction. |
 
-The sender is `hash160(key)`. It MUST NOT be inferred from a public key that merely appears in the scriptSig: anyone can copy a key into a script that needs no signature, and an indexer that believed it would let them spend someone else's balance. A P2SH spender (multisig, Doginals-style scripts) is not supported in v1.
+Vectors `SN-001` to `SN-015` (`provenSender` in the reference) cover the path with the previous output. The sender is `hash160(key)`. It MUST NOT be inferred from a public key that merely appears in the scriptSig: anyone can copy a key into a script that needs no signature, and an indexer that believed it would let them spend someone else's balance. A P2SH spender (multisig, Doginals-style scripts) is not supported in v1.
 
 **Recipient pairing.** `d`, `m` and `t` are bound to the first output **after** the `OP_RETURN` that is not itself an `OP_RETURN`. Then:
 
@@ -59,8 +61,9 @@ The sender is `hash160(key)`. It MUST NOT be inferred from a public key that mer
 |---|---|
 | `T-PAIR-1` | If there is no such output, the operation is void. |
 | `T-PAIR-2` | If that output holds less than **1 000 000 koinu (0.01 DOGE)**, the operation is void. The search does **not** continue to a later output. |
-| `T-PAIR-3` | If that output is not **P2PKH**, the operation is void. (A P2SH recipient could never spend what it received, because senders must be P2PKH, so it is refused rather than allowed to burn tokens.) |
+| `T-PAIR-3` | If that output is not **P2PKH** (the exact 25-byte script above), the operation is void. (A P2SH recipient could never spend what it received, because senders must be P2PKH, so it is refused rather than allowed to burn tokens.) |
 | `T-PAIR-4` | Pairing is per `OP_RETURN`. Two `OP_RETURN`s in a row both pair to the same following output. |
+| `T-PAIR-5` | Every `OP_RETURN` output is skipped when looking for the recipient, including one that is not a candidate (over 83 bytes, or not made of data pushes) (`SC-025`). |
 
 `b` (burn) needs no recipient.
 
@@ -163,7 +166,7 @@ Order: block height ascending, transaction index ascending, output index ascendi
 
 ## 8. Conformance
 
-Run `npm test`. An implementation conforms if it produces the expected state for every vector in `vectors/conformance.json`, and the expected payload (or none) for every entry in its `scripts` list. The vectors include the hardening cases in [§9.1](#91-hardening-rule-changes): an implementation that does not reject them is not conformant.
+Run `npm test`. An implementation conforms if it produces the expected state for every vector in `vectors/conformance.json`, the expected payload (or none) for every entry in its `scripts` list, and the expected sender (or none) for every entry in its `senders` list. Two indexers compare whole ledgers with `stateDigest` in the reference: SHA-256 over sorted `T` and `B` lines, computed after the last transaction of a block. An indexer SHOULD serve it with the height and block hash, so wallets can check that two indexers agree. The vectors include the hardening cases in [§9.1](#91-hardening-rule-changes): an implementation that does not reject them is not conformant.
 
 ---
 

@@ -12,10 +12,12 @@ This repository holds what was missing: a **written spec of what the indexer act
 |---|---|
 | [spec.md](spec.md) | The rules: recognition, wire format, pairing, the four operations, asset identity, sharp edges |
 | [docs/COMPARISON-DRC20.md](docs/COMPARISON-DRC20.md) | Treats against DRC-20, and what an `OP_RETURN` send for DRC-20 would take |
-| [vectors/conformance.json](vectors/conformance.json) | 26 parse vectors and 22 ledger scenarios, including spoofing and supply-cap cases |
+| [vectors/conformance.json](vectors/conformance.json) | 33 parse vectors, 10 script vectors, 15 sender-proof vectors and 25 ledger scenarios, including spoofing and supply-cap cases |
 | [reference/treats.mjs](reference/treats.mjs) | A BigInt reference ledger and a comparable state digest (no dependencies) |
 | [docs/IMPLEMENTERS.md](docs/IMPLEMENTERS.md) | How to build an indexer for it, and where it goes wrong |
 | [docs/LAUNCH-CHECKLIST.md](docs/LAUNCH-CHECKLIST.md) | What is verified and what is not, before anyone says "ready to trade" |
+| [AGENTS.md](AGENTS.md) | Rules an AI tool building on Treats must not get wrong |
+| [docs/FOR-THEDOGINALSEXPLORER.md](docs/FOR-THEDOGINALSEXPLORER.md) | Plain-language note for another indexer operator |
 
 ```text
 vout 0  OP_RETURN  {"p":"dt","op":"t","t":"WOW","a":"500","i":"6494031:12"}

@@ -1517,6 +1517,36 @@
           "6494031:2|alice": "100"
         }
       }
+    },
+    {
+      "id": "SC-025",
+      "name": "an OP_RETURN that is not a candidate (over 83 bytes) is still skipped when pairing; the next output is the recipient",
+      "txs": [
+        {
+          "height": 6494031,
+          "txIndex": 1,
+          "txid": "t1",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"SKIP\",\"x\":\"100\",\"pm\":\"100\"}"
+            },
+            {
+              "script": "6a4c5500000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+            },
+            {
+              "addr": "bob",
+              "value": 1000000
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "tokenCount": 1,
+        "balances": {
+          "6494031:1|bob": "100"
+        }
+      }
     }
   ],
   "scripts": [
@@ -1579,6 +1609,113 @@
       "name": "OP_RETURN alone",
       "script": "6a",
       "payload": null
+    }
+  ],
+  "senders": [
+    {
+      "id": "SN-001",
+      "name": "compressed key, SIGHASH_ALL, prevout is its P2PKH",
+      "scriptSig": "4730440220aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0220bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb0121021111111111111111111111111111111111111111111111111111111111111111",
+      "prevout": "76a914adfce54f529b2154e3c361bbe3f7d41db063571788ac",
+      "expect": "adfce54f529b2154e3c361bbe3f7d41db0635717"
+    },
+    {
+      "id": "SN-002",
+      "name": "uncompressed 65-byte key",
+      "scriptSig": "4730440220aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0220bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb01410422222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222",
+      "prevout": "76a91483d5a6aaec02b1eeefe934110a99d8729c3cf58d88ac",
+      "expect": "83d5a6aaec02b1eeefe934110a99d8729c3cf58d"
+    },
+    {
+      "id": "SN-003",
+      "name": "signature pushed with PUSHDATA1 although a direct push would do: still two data pushes",
+      "scriptSig": "4c4730440220aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0220bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb0121021111111111111111111111111111111111111111111111111111111111111111",
+      "prevout": "76a914adfce54f529b2154e3c361bbe3f7d41db063571788ac",
+      "expect": "adfce54f529b2154e3c361bbe3f7d41db0635717"
+    },
+    {
+      "id": "SN-004",
+      "name": "SIGHASH_ALL|ANYONECANPAY (0x81) is refused",
+      "scriptSig": "4730440220aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0220bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb8121021111111111111111111111111111111111111111111111111111111111111111",
+      "prevout": "76a914adfce54f529b2154e3c361bbe3f7d41db063571788ac",
+      "expect": null
+    },
+    {
+      "id": "SN-005",
+      "name": "SIGHASH_NONE (0x02) is refused",
+      "scriptSig": "4730440220aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0220bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb0221021111111111111111111111111111111111111111111111111111111111111111",
+      "prevout": "76a914adfce54f529b2154e3c361bbe3f7d41db063571788ac",
+      "expect": null
+    },
+    {
+      "id": "SN-006",
+      "name": "SIGHASH_SINGLE (0x03) is refused",
+      "scriptSig": "4730440220aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0220bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb0321021111111111111111111111111111111111111111111111111111111111111111",
+      "prevout": "76a914adfce54f529b2154e3c361bbe3f7d41db063571788ac",
+      "expect": null
+    },
+    {
+      "id": "SN-007",
+      "name": "0x41 is refused even though legacy validation treats it like ALL: only 0x01 counts",
+      "scriptSig": "4730440220aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0220bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb4121021111111111111111111111111111111111111111111111111111111111111111",
+      "prevout": "76a914adfce54f529b2154e3c361bbe3f7d41db063571788ac",
+      "expect": null
+    },
+    {
+      "id": "SN-008",
+      "name": "the spent output is the P2PKH of a different key (a copied public key)",
+      "scriptSig": "4730440220aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0220bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb0121021111111111111111111111111111111111111111111111111111111111111111",
+      "prevout": "76a9147ec2828b7659a5f2e49120f2ea86f18c5eeb7c3188ac",
+      "expect": null
+    },
+    {
+      "id": "SN-009",
+      "name": "the spent output is P2SH",
+      "scriptSig": "4730440220aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0220bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb0121021111111111111111111111111111111111111111111111111111111111111111",
+      "prevout": "a914444444444444444444444444444444444444444487",
+      "expect": null
+    },
+    {
+      "id": "SN-010",
+      "name": "three pushes (OP_0 counts as a push)",
+      "scriptSig": "004730440220aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0220bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb0121021111111111111111111111111111111111111111111111111111111111111111",
+      "prevout": "76a914adfce54f529b2154e3c361bbe3f7d41db063571788ac",
+      "expect": null
+    },
+    {
+      "id": "SN-011",
+      "name": "a non-push opcode (OP_1) in the scriptSig",
+      "scriptSig": "514730440220aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0220bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb0121021111111111111111111111111111111111111111111111111111111111111111",
+      "prevout": "76a914adfce54f529b2154e3c361bbe3f7d41db063571788ac",
+      "expect": null
+    },
+    {
+      "id": "SN-012",
+      "name": "a 34-byte key",
+      "scriptSig": "4730440220aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0220bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb012202111111111111111111111111111111111111111111111111111111111111111100",
+      "prevout": "76a914f37c6b177d736c7bf51fb12e2b2e71d496b6bbf588ac",
+      "expect": null
+    },
+    {
+      "id": "SN-013",
+      "name": "a push that runs past the end of the scriptSig",
+      "scriptSig": "4730440220aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0220bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb0121021111111111111111111111111111111111111111111111111111111111",
+      "prevout": "76a914adfce54f529b2154e3c361bbe3f7d41db063571788ac",
+      "expect": null
+    },
+    {
+      "id": "SN-014",
+      "name": "a 1-byte signature (only the type byte)",
+      "scriptSig": "010121021111111111111111111111111111111111111111111111111111111111111111",
+      "prevout": "76a914adfce54f529b2154e3c361bbe3f7d41db063571788ac",
+      "expect": null
+    },
+    {
+      "id": "SN-015",
+      "name": "a 26-byte spent output that starts like P2PKH",
+      "scriptSig": "4730440220aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0220bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb0121021111111111111111111111111111111111111111111111111111111111111111",
+      "prevout": "76a914adfce54f529b2154e3c361bbe3f7d41db063571788ac00",
+      "expect": null
     }
   ]
 }

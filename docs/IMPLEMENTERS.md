@@ -7,7 +7,7 @@ For indexer operators. The rules are in [spec.md](../spec.md); this is the order
 1. **Read each transaction's `OP_RETURN` outputs in output order.** Keep only scripts of at most 83 bytes. The payload is every data push after `OP_RETURN` joined together.
 2. **Parse strictly** ([spec §4](../spec.md#4-wire-format)). Check the canonical form (`T-CANON`) on the raw bytes **before** any JSON library sees them: printable ASCII, no backslash, no white space outside strings, string values only, no duplicate key. Then exact key sets per op, no leading zeros, `p` is `"dt"`. Extract the payload with `T-SCRIPT` (complete data pushes only). Run `vectors/conformance.json` → `parse` and `scripts` against your parser first.
 3. **Prove the sender, but only when you need it.** Do this after you have a valid operation, not for every transaction. [spec §3](../spec.md#3-sender-and-recipient), rules `T-SENDER-1..3`. This is the step that matters most. See §2 below.
-4. **Pair the recipient** (`T-PAIR-1..4`): first later non-`OP_RETURN` output, at least 0.01 DOGE, P2PKH only.
+4. **Pair the recipient** (`T-PAIR-1..5`): first later output whose script does not start with `0x6a` (an oversized or malformed `OP_RETURN` is still skipped), at least 0.01 DOGE, exactly the 25-byte P2PKH script.
 5. **Apply the four operations** in output order, reading state that includes everything earlier in the same transaction *and the same block* ([spec §5–§7](../spec.md#5-operations)).
 6. **Store** per token: ÐA, ticker, max, limit, decimals, window end, minted, burned, deployer. Per (ÐA, hash160): a balance, deleted at zero.
 7. **Roll back** a block by undoing its records.
@@ -25,7 +25,7 @@ What to implement:
 
 Both routes give the same answer for any confirmed transaction, so indexers with and without a transaction store agree. dogex's version is `proven_p2pkh_sender_hash160` in `src/indexer/tx_context.rs`, with the spoofing cases as tests.
 
-Vectors `SC-016`, `SC-017` and `SC-018` describe the three attacks (a signature by a different key, a script that needs no signature, a signature type that does not cover the outputs). An implementation that credits or debits in any of them is wrong.
+Vectors `SN-001` to `SN-015` test the prevout route byte for byte (`provenSender` in the reference): extra pushes, `OP_0`, non-push opcodes, truncated pushes, wrong key sizes, every non-`0x01` type byte, and spent outputs that are not exactly the key's P2PKH. Vectors `SC-016`, `SC-017` and `SC-018` describe the three attacks (a signature by a different key, a script that needs no signature, a signature type that does not cover the outputs). An implementation that credits or debits in any of them is wrong.
 
 ## 3. The other place that goes wrong: same-block state
 

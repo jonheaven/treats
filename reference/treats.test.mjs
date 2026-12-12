@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { applyTx, hexToBytes, newState, parseOp, payloadFromScript, scriptLen, stateDigest, stateDump, MAX_SCRIPT_LEN } from './treats.mjs';
+import { applyTx, hexToBytes, newState, parseOp, payloadFromScript, provenSender, scriptLen, stateDigest, stateDump, MAX_SCRIPT_LEN } from './treats.mjs';
 
 const vectors = JSON.parse(readFileSync(new URL('../vectors/conformance.json', import.meta.url), 'utf8'));
 const enc = (s) => new TextEncoder().encode(s);
@@ -97,3 +97,9 @@ test('the state digest depends on the state and not on the order it was built', 
   for (const tx of sc.txs.slice(0, 3)) applyTx(c, tx);
   assert.notEqual(stateDigest(a), stateDigest(c));
 });
+
+for (const v of vectors.senders) {
+  test(`${v.id} ${v.name}`, () => {
+    assert.equal(provenSender(v.scriptSig, v.prevout), v.expect);
+  });
+}

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.1, clarifications (no rule change)
+
+- Spec §2 defines the three terms the rules rely on, as dogex implements them: an `OP_RETURN` output (script starts with `0x6a`, any length), a P2PKH output (the exact 25-byte script) and a data push (opcode `0x00`–`0x4e`, complete; `OP_0` counts).
+- `T-SENDER-1/2` spelled out: signature at least 2 bytes, type byte exactly `0x01` (`0x41` and every other value refused). `T-PAIR-5`: every `OP_RETURN` is skipped when pairing, including one that is not a candidate.
+- Reference: `provenSender`, `p2pkhHash`, `scriptPushes`, `isOpReturn`. Vectors `SN-001` to `SN-015` (sender proof) and `SC-025` (oversized `OP_RETURN` skipped when pairing). 87 tests.
+- `AGENTS.md` for AI tools, `docs/FOR-THEDOGINALSEXPLORER.md` for a second indexer.
+
 ## 1.1.0, canonical wire form
 
 - **`T-CANON`:** a payload must be canonical compact JSON: printable ASCII only, no backslash (no escapes), no white space outside strings, every value a string, no duplicate key. Closes a real split: a mint whose `i` was a lone surrogate escape was applied by the JavaScript reference and ignored by dogex.

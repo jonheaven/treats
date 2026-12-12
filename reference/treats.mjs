@@ -87,9 +87,21 @@ export function parseCanonical(payload) {
  * concatenated push data, or null.
  */
 export function payloadFromScript(script) {
-  if (script.length === 0 || script[0] !== 0x6a) return null;
-  const out = [];
-  let i = 1;
+  if (!isOpReturn(script)) return null;
+  const pushes = scriptPushes(script, 1);
+  if (pushes === null) return null;
+  const out = pushes.flatMap((p) => [...p]);
+  return out.length ? Uint8Array.from(out) : null;
+}
+
+/**
+ * Data pushes of a script from byte `start`: opcodes 0x00-0x4e only (OP_0 is an empty push;
+ * PUSHDATA1/2/4 are allowed even where a shorter encoding exists). Any other opcode, or a push or
+ * length prefix that runs past the end, returns null. Used for T-SCRIPT and T-SENDER-1.
+ */
+export function scriptPushes(script, start = 0) {
+  const pushes = [];
+  let i = start;
   while (i < script.length) {
     const op = script[i++];
     let n;
@@ -99,10 +111,40 @@ export function payloadFromScript(script) {
     else if (op === 0x4e) { if (i + 4 > script.length) return null; n = (script[i] | (script[i + 1] << 8) | (script[i + 2] << 16)) + script[i + 3] * 0x1000000; i += 4; }
     else return null;
     if (i + n > script.length) return null;
-    for (let k = 0; k < n; k++) out.push(script[i + k]);
+    pushes.push(script.subarray(i, i + n));
     i += n;
   }
-  return out.length ? Uint8Array.from(out) : null;
+  return pushes;
+}
+
+/** An OP_RETURN output: any script whose first byte is 0x6a, whatever its length or contents. */
+export const isOpReturn = (script) => script.length > 0 && script[0] === 0x6a;
+
+const toHex = (b) => Buffer.from(b).toString('hex');
+export const hash160 = (b) => createHash('ripemd160').update(createHash('sha256').update(b).digest()).digest();
+
+/** The 20-byte hash (hex) of a P2PKH script: exactly 76 a9 14 <20 bytes> 88 ac (25 bytes). Else null. */
+export function p2pkhHash(script) {
+  if (script.length !== 25 || script[0] !== 0x76 || script[1] !== 0xa9 || script[2] !== 0x14 || script[23] !== 0x88 || script[24] !== 0xac) return null;
+  return toHex(script.subarray(3, 23));
+}
+
+/**
+ * T-SENDER, for an indexer that has the previous output (spec §3): the sender hash160 (hex), or
+ * null. scriptSig is exactly two data pushes <sig> <key>; the key is 33 or 65 bytes; the signature
+ * is at least 2 bytes and ends in 0x01 (SIGHASH_ALL); the spent output is exactly the P2PKH script
+ * of hash160(key). The node has already verified the signature on this path. An indexer without
+ * the previous output verifies the ECDSA signature instead (not modelled here).
+ */
+export function provenSender(scriptSig, prevoutScript) {
+  const sigScript = typeof scriptSig === 'string' ? hexToBytes(scriptSig) : scriptSig;
+  const prev = typeof prevoutScript === 'string' ? hexToBytes(prevoutScript) : prevoutScript;
+  const pushes = scriptPushes(sigScript, 0);
+  if (pushes === null || pushes.length !== 2) return null;
+  const [sig, key] = pushes;
+  if ((key.length !== 33 && key.length !== 65) || sig.length < 2 || sig[sig.length - 1] !== 0x01) return null;
+  const h = toHex(hash160(key));
+  return p2pkhHash(prev) === h ? h : null;
 }
 
 /** Parse one OP_RETURN payload. Returns an operation object or null. Amounts are BigInt. */
