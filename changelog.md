@@ -4,7 +4,6 @@
 
 The first and only standard on chain. Everything below this entry was a draft that never reached mainnet.
 
-
 - **Activation moved to block 6,496,000.** No `p:"dt"` payload was ever mined (checked on chain from 6,494,000), so this is a clean start with one ruleset.
 - **Batch transfer** `n` (2–1000): one transaction pays the next `n` outputs `a` each. All or nothing. Dogecoin relays one `OP_RETURN` per transaction, so without it an airdrop is one transaction per person.
 - **Mint schedule** `ms` / `me`: block offsets from the deploy; nobody mints outside them, the deployer included.
