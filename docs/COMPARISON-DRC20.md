@@ -1,5 +1,7 @@
 # ÐogeTreats and DRC-20, side by side
 
+> For choosing between Treats, DRC-20 and Ðunes, read [WHY-TREATS.md](WHY-TREATS.md). This page is the narrower question of an `OP_RETURN` send for DRC-20.
+
 This exists to answer one question: **does adding an `OP_RETURN` send to DRC-20 make sense, given that ÐogeTreats already is an `OP_RETURN` token standard?**
 
 DRC-20 facts come from <https://github.com/jonheaven/drc-20> (`spec.md`, `docs/SST.md`). Treats facts come from [`spec.md`](../spec.md) here. Where something is a guess it says so.

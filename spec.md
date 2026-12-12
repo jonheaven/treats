@@ -1,69 +1,75 @@
-# ÐogeTreats v1.1 specification
+# ÐogeTreats specification (v1.2)
 
-**Status:** describes what the **dogex** indexer does (`src/indexer/updater/treats.rs`, `treats_identity.rs`, `tx_context.rs`) and is checked against the same test vectors that other indexers use. Where it differs from the earlier launch draft, [§9](#9-differences-from-the-earlier-draft-and-from-early-dogex-builds) lists the difference. **Hardening release:** the sender proof, the strict `l` rule, P2PKH-only recipients and same-block supply accounting below are rule changes from earlier dogex builds; a lane indexed by those builds must be re-indexed. **v1.1** adds the canonical wire form (`T-CANON`), clean scripts (`T-SCRIPT`), no ticker trimming and a strict `i` ([§9.0](#90-v11-canonical-wire-form)). No `p:"dt"` payload had been mined between the activation height and the v1.1 release, so v1.1 applies from the same activation height and there is one ledger.
-**Marker:** `"p":"dt"` · **Container:** `OP_RETURN` · **Mainnet activation:** block **6 494 000**
+**Marker:** `"p":"dt"` · **Container:** one `OP_RETURN` output · **Mainnet activation:** block **6 496 000**
 **Checked by:** [`vectors/conformance.json`](vectors/conformance.json) and [`reference/treats.mjs`](reference/treats.mjs) (`npm test`).
+**Status:** greenfield. No `p:"dt"` payload has ever been mined (checked on chain from block 6,494,000, the earlier draft height, to the release of this text), so there is no history to carry and one ruleset from the activation height. dogex implements everything here except the v1.2 additions (`n`, `ms`/`me`, `k`, the new height), which it must ship before it claims v1.2.
 
-RFC 2119 words (MUST, SHOULD, MAY) are used as usual.
+RFC 2119 words (MUST, SHOULD, MAY) are used as usual. Why Treats exists, and when to use DRC-20 or Ðunes instead: [docs/WHY-TREATS.md](docs/WHY-TREATS.md).
 
 ---
 
 ## 1. Model
 
-ÐogeTreats is a fungible token standard whose messages live in Dogecoin `OP_RETURN` outputs. One transaction can deploy a token, mint it, move it or burn it. There is **no two-step transfer and no locked balance**: a balance is one integer per `(asset, address)`, and a transfer debits the address that signed the transaction and credits the address of a paired output, in the same transaction.
+ÐogeTreats is a fungible token standard whose messages live in Dogecoin `OP_RETURN` outputs. One ordinary transaction deploys, mints, moves, burns or locks tokens. A balance is one integer per `(asset, address)`. There is no inscription, no two-step transfer, and no balance bound to a coin unless the owner locks it on purpose (§5.5).
 
 | Concept | Meaning |
 |---|---|
-| **Asset** | One deploy. Identified by its **ÐA**, `"{block height}:{index of the deploy tx in its block}"`, for example `6494031:12`. |
+| **Asset** | One deploy. Identified by its **ÐA**, `"{block height}:{index of the deploy tx in its block}"`, for example `6496031:12`. |
 | **Ticker** | A display symbol, 1–8 ASCII letters or digits. **Not unique.** Two deploys may use the same ticker and are different assets. |
-| **Amounts** | Whole numbers of base units (`u128`). `dec` is display scale only. |
-| **Address** | The 20-byte hash of a P2PKH or P2SH output. A balance is keyed by `(ÐA, hash)`. |
+| **Amount** | A whole number of base units (`u128`). `dec` is display scale only. |
+| **Address** | The 20-byte hash of a P2PKH output. A balance is keyed by `(ÐA, hash)`. |
+| **Lock** | An amount of one asset bound to one unspent output (`txid:vout`) until that output is spent (§5.5). |
 
-The ledger is separate from DRC-20. A Treats balance and a DRC-20 balance never mix, even for the same ticker.
+The ledger is separate from DRC-20 and from Ðunes. Balances never mix, even for the same ticker.
 
 ---
 
 ## 2. Recognition
 
-A transaction is read only if **all** hold:
+A transaction is read if its block height is ≥ the activation height (mainnet **6 496 000**). Below it nothing counts. Then:
 
-1. Block height ≥ the activation height (mainnet **6 494 000**; dogex lets an environment variable override it for tests).
-2. It is not a coinbase and has at least one output.
-3. Its **sender** is proven ([§3](#3-sender-and-recipient)). If not, the whole transaction is ignored.
+1. **Lock settlement** (§5.6) runs for every transaction, whether or not it carries a Treats operation or has a proven sender.
+2. **Operations** are read only if the transaction is not a coinbase, has at least one output, and its **sender** is proven (§3). If the sender is not proven, no operation in it counts.
 
-An **`OP_RETURN` output** is any output whose script starts with the byte `0x6a`, whatever its length or contents. A **P2PKH output** is exactly the 25-byte script `76 a9 14 <20-byte hash> 88 ac`. A **data push** is an opcode from `0x00` to `0x4e` with all of its bytes present: `OP_0` is an empty push, and `OP_PUSHDATA1/2/4` count even where a shorter encoding exists. These three definitions are used everywhere below.
+**Definitions used everywhere below.**
 
-Then every output is visited in ascending index order. An output is a candidate only if:
+- An **`OP_RETURN` output** is any output whose script starts with `0x6a`, whatever its length or contents.
+- A **P2PKH output** is exactly the 25-byte script `76 a9 14 <20-byte hash> 88 ac`.
+- A **data push** is an opcode `0x00`–`0x4e` with all of its bytes present. `OP_0` is an empty push. `OP_PUSHDATA1/2/4` count even where a shorter encoding exists.
+- A **recipient output** is a P2PKH output holding at least **1 000 000 koinu (0.01 DOGE)**, Dogecoin Core's default dust limit.
 
-- it is an `OP_RETURN` whose **whole script is at most 83 bytes** (Dogecoin Core's default relay limit: `OP_RETURN`, a push prefix, and up to 80 data bytes when sent as one push);
-- **`T-SCRIPT`:** after the `OP_RETURN` byte (`0x6a`) the script holds **only data pushes**, opcodes `0x00`–`0x4e` (direct pushes, `OP_PUSHDATA1/2/4`; `OP_0` pushes nothing), and every push decodes completely. Any other opcode, including `OP_1`–`OP_16` and `OP_1NEGATE`, or a push or length prefix that runs past the end of the script, makes the output **not a candidate**. (Earlier text said non-push opcodes were skipped; libraries disagree on what counts as a push and on what to do with a truncated push, so v1.1 refuses both.) and
-- its **payload**, the concatenation of the push data in order, is not empty.
+Every output is visited in ascending index order. An output is a **candidate** only if:
 
-The payload must parse as in [§4](#4-wire-format). Anything else is silently ignored, and an ignored output does not affect the others.
+- it is an `OP_RETURN` whose whole script is **at most 83 bytes** (`MAX_OP_RETURN_RELAY` in Dogecoin Core: `OP_RETURN`, a push prefix and up to 80 data bytes);
+- **`T-SCRIPT`:** after `0x6a` the script holds only data pushes, and every push decodes completely. Any other opcode (including `OP_1`–`OP_16` and `OP_1NEGATE`), or a push that runs past the end, makes the output not a candidate;
+- its **payload**, the concatenation of the push data, is not empty.
+
+The payload must parse as in §4. Anything else is ignored, and an ignored output does not affect the others.
+
+**Relay facts that shape the design** (Dogecoin Core policy, not consensus): a standard transaction may carry only **one** `OP_RETURN` output (`multi-op-return` in `policy.cpp`) of at most 83 script bytes. So in practice a transaction carries one Treats operation of at most 80 bytes. Several `OP_RETURN`s in one transaction are still read in order (a miner may include them), but wallets MUST NOT rely on it. The batch transfer (§5.3) exists because of this limit.
 
 ---
 
-## 3. Sender and recipient
+## 3. Sender and recipients
 
-**Sender.** The P2PKH owner of the output spent by `vin[0]`, **proven by that spend**. All of these must hold, or the whole transaction is ignored:
+**Sender.** The P2PKH owner of the output spent by `vin[0]`, **proven by that spend**. All of these must hold, or no operation in the transaction counts:
 
 | Rule | |
 |---|---|
-| `T-SENDER-1` | `vin[0].scriptSig` is exactly two data pushes, `<signature> <public key>`, with no other opcode and no witness. The key is 33 or 65 bytes; the signature is at least 2 bytes. An extra `OP_0` is a third push, so the input is refused. |
-| `T-SENDER-2` | The signature's type byte (its last byte) is exactly `0x01` (`SIGHASH_ALL`). The sender has then signed every output, including the `OP_RETURN`, so a relayer cannot change the amount or the recipient. `NONE`, `SINGLE` and `ANYONECANPAY` are refused, and so is every other byte, including values such as `0x41` that legacy validation would treat like `ALL`. |
-| `T-SENDER-3` | The key owns the spent output. An indexer that has the previous output MUST check it is exactly `OP_DUP OP_HASH160 <hash160(key)> OP_EQUALVERIFY OP_CHECKSIG` (the node has already verified the signature). An indexer that does not MUST verify the ECDSA signature against the transaction's legacy sighash, with that P2PKH script as the script code. Both give the same answer for any confirmed transaction. |
+| `T-SENDER-1` | `vin[0].scriptSig` is exactly two data pushes, `<signature> <public key>`, nothing else, no witness. The key is 33 or 65 bytes; the signature is at least 2 bytes. An extra `OP_0` is a third push and fails. |
+| `T-SENDER-2` | The signature's last byte is exactly `0x01` (`SIGHASH_ALL`), so the sender signed every output, including the `OP_RETURN`. Nobody can change the amount or the recipient after signing. Every other type byte fails, including `0x41`, which legacy validation would treat like `ALL`. |
+| `T-SENDER-3` | The key owns the spent output. An indexer that has the previous output MUST check it is exactly the P2PKH script of `hash160(key)` (the node already verified the signature). One that does not MUST verify the ECDSA signature against the legacy sighash of input 0 with that script as script code. Both give the same answer for any confirmed transaction. |
 
-Vectors `SN-001` to `SN-015` (`provenSender` in the reference) cover the path with the previous output. The sender is `hash160(key)`. It MUST NOT be inferred from a public key that merely appears in the scriptSig: anyone can copy a key into a script that needs no signature, and an indexer that believed it would let them spend someone else's balance. A P2SH spender (multisig, Doginals-style scripts) is not supported in v1.
+The sender is `hash160(key)`. It MUST NOT be taken from a public key that merely appears in a scriptSig: anyone can push someone else's key beside a script that needs no signature. Vectors `SN-001`–`SN-015` (`provenSender`) and `SC-016`–`SC-018`. P2SH senders (multisig) are not supported.
 
-**Recipient pairing.** `d`, `m` and `t` are bound to the first output **after** the `OP_RETURN` that is not itself an `OP_RETURN`. Then:
+**Recipient pairing.** `d`, `m`, `t` and `k` bind to the first output **after** the `OP_RETURN` that is not an `OP_RETURN`:
 
 | Rule | |
 |---|---|
 | `T-PAIR-1` | If there is no such output, the operation is void. |
-| `T-PAIR-2` | If that output holds less than **1 000 000 koinu (0.01 DOGE)**, the operation is void. The search does **not** continue to a later output. |
-| `T-PAIR-3` | If that output is not **P2PKH** (the exact 25-byte script above), the operation is void. (A P2SH recipient could never spend what it received, because senders must be P2PKH, so it is refused rather than allowed to burn tokens.) |
-| `T-PAIR-4` | Pairing is per `OP_RETURN`. Two `OP_RETURN`s in a row both pair to the same following output. |
-| `T-PAIR-5` | Every `OP_RETURN` output is skipped when looking for the recipient, including one that is not a candidate (over 83 bytes, or not made of data pushes) (`SC-025`). |
+| `T-PAIR-2` | If it is not a recipient output (P2PKH, ≥ 0.01 DOGE), the operation is void. The search does not continue to a later output. (A P2SH recipient could never spend what it received, since senders must be P2PKH.) |
+| `T-PAIR-3` | Every `OP_RETURN` is skipped when looking for the recipient, including one that is not a candidate (`SC-025`). Two operations in a row pair to the same output. |
+| `T-PAIR-4` | A batch transfer (`n`) binds to the next `n` non-`OP_RETURN` outputs. All `n` must be recipient outputs, or the whole operation is void (§5.3). |
 
 `b` (burn) needs no recipient.
 
@@ -71,7 +77,7 @@ Vectors `SN-001` to `SN-015` (`provenSender` in the reference) cover the path wi
 
 ## 4. Wire format
 
-**`T-CANON` (canonical compact form).** The payload MUST match this grammar exactly, byte for byte:
+**`T-CANON`.** The payload MUST match this grammar exactly, byte for byte:
 
 ```
 payload = "{" pair *( "," pair ) "}"
@@ -79,131 +85,159 @@ pair    = DQUOTE str DQUOTE ":" DQUOTE str DQUOTE
 str     = *( %x20-21 / %x23-5B / %x5D-7E )   ; printable ASCII except " and \
 ```
 
-So: every byte is printable ASCII (`0x20`–`0x7E`); there is **no backslash anywhere** (no escapes, so no `\u` forms and no surrogates); **no white space outside strings**; every value is a **string** (no numbers, `null`, arrays or objects); and **no key appears twice** (a duplicate key makes the payload invalid). This is exactly what `JSON.stringify` emits for a flat object of strings, so wallets need do nothing special, and any language can parse it with a few lines and no JSON library. It closes every place where JSON libraries disagree: lone surrogates (JavaScript accepts `"\ud800"`, serde rejects it), duplicate keys, number forms, a byte-order mark and Unicode white space.
+Printable ASCII only, no backslash anywhere (so no escapes and no surrogates), no white space outside strings, every value a string, and no key twice. This is exactly what `JSON.stringify` emits for a flat object of strings, and any language can parse it in a few lines without a JSON library. It removes every place where JSON libraries disagree.
 
 | Key | Used by | Meaning |
 |---|---|---|
-| `p` | all | MUST be the string `"dt"` |
-| `op` | all | `"d"` deploy · `"m"` mint · `"t"` transfer · `"b"` burn |
-| `t` | all | ticker (string) |
+| `p` | all | MUST be `"dt"` |
+| `op` | all | `"d"` deploy · `"m"` mint · `"t"` transfer · `"b"` burn · `"k"` lock |
+| `t` | all | ticker |
 | `x` | `d` | maximum supply, base units |
 | `l` | `d`, optional | per-mint limit |
 | `pm` | `d`, optional | premine, credited to the paired recipient |
-| `dw` | `d`, optional | deployer-only mint window, in blocks |
-| `dec` | `d`, optional | decimals 0–18, default 0 |
-| `a` | `m` `t` `b` | amount, base units |
-| `i` | `m` `t` `b`, optional | ÐA of the asset |
+| `dw` | `d`, optional | deployer-only window, blocks after the deploy |
+| `ms` | `d`, optional | mint start, blocks after the deploy |
+| `me` | `d`, optional | mint end, blocks after the deploy |
+| `dec` | `d`, optional | decimals `"0"`–`"18"`, default 0 |
+| `a` | `m` `t` `b` `k` | amount, base units |
+| `i` | `m` `t` `b` `k`, optional | ÐA of the asset |
+| `n` | `t`, optional | number of recipients, `"2"`–`"1000"` |
 
-**Allowed keys per op are exact:** `d` = `p op t x l pm dw dec`; `m`, `t`, `b` = `p op t a i`. Any other key makes the whole payload invalid. The keys `deploy mint transfer burn tick max lim amt treat dt dogetreats brc-20 drc-20` are explicitly forbidden (so a BRC-20 or DRC-20 message is never read as Treats).
+**Allowed keys per op are exact:** `d` = `p op t x l pm dw ms me dec`; `m`, `b`, `k` = `p op t a i`; `t` = `p op t a i n`. Any other key makes the payload invalid. The keys `deploy mint transfer burn tick max lim amt treat dt dogetreats brc-20 drc-20` are forbidden outright, so a BRC-20 or DRC-20 message is never read as Treats.
 
-**Ticker (`t`).** Exactly 1–8 ASCII letters or digits, **not trimmed** (a space makes it invalid). Compared lower-cased; the original case is kept for display. Tickers are not unique: a wallet or market MUST show the ÐA next to the ticker and MUST NOT resolve a ticker to an asset by name alone.
+**Ticker (`t`).** 1–8 ASCII letters or digits, not trimmed. Compared lower-cased; the original case is kept for display. A wallet or market MUST show the ÐA next to the ticker and MUST NOT resolve a ticker to an asset by name alone.
 
-**Positive integers (`x`, `l`, `pm`, `a`).** A JSON **string** of ASCII digits, no sign, no leading zero, value from 1 to 2¹²⁸−1. A JSON number is not accepted.
+**Positive integers (`x`, `l`, `pm`, `a`).** ASCII digits, no sign, no leading zero, 1 to 2¹²⁸−1.
 
-**`dw`.** The same grammar, but at most 2³²−1.
+**Block offsets (`dw`, `ms`, `me`).** The same grammar, 1 to 2³²−1. `me` < `ms` makes the deploy invalid.
 
-**`dec`.** `"0"` to `"18"`, no leading zero (`"05"` is invalid, and so is the deploy).
+**`n`.** The same grammar, 2 to 1000.
 
-**`i`.** `digits:digits`, no leading zeros, not trimmed. If `i` is present but not of that form, **the operation is invalid** (v1.0 treated it as absent, which let a mistyped id silently fall back to a same-transaction deploy).
+**`i`.** `digits:digits`, no leading zeros. Present but malformed: the operation is invalid (it never falls back to "no `i`").
 
-**Size.** Typical sizes: transfer about 39 bytes, deploy with premine about 66. There is no room for fields beyond these.
+**Size.** The payload is at most 80 bytes. Typical sizes with a seven-digit ÐA: transfer 56, batch transfer 66, lock 56, deploy with limit and schedule 77. A deploy that uses every optional field may not fit; leave out the ones you do not need.
 
 ---
 
 ## 5. Operations
 
-All checks happen in the order the outputs appear. A failed operation changes nothing and does not stop later ones.
+Checks run in output order. A failed operation changes nothing and does not stop later ones.
 
 ### 5.1 Deploy `d`
 
-Valid if, in addition to [§4](#4-wire-format):
+Valid if §4 holds (each present optional field parses; `l` ≤ `x`; `pm` ≤ `x`; `me` ≥ `ms`), it is the **first successful deploy in this transaction**, and the paired recipient exists.
 
-- `x` parses; `pm`, if present, parses and is ≤ `x`; `dw` and `dec`, if present, parse. (Any of these failing makes the deploy invalid.)
-- `l`, if present, parses and is ≤ `x`. **If it is present and does not, the deploy is invalid.** (An earlier build treated a bad `l` as "no limit", so a mistyped deploy got an unlimited per-mint cap.)
-- It is the **first successful deploy in this transaction**. A later `d` in the same transaction is ignored.
-- The paired recipient exists ([§3](#3-sender-and-recipient)).
-
-Effect: a new asset with ÐA `"{height}:{tx index}"`. The deployer is the sender. `minted = pm` (zero if absent), and `pm` is credited to the paired recipient. A window end is stored as `min(height + dw, 2³²−1)`.
+Effect: a new asset with ÐA `"{height}:{tx index}"`. The deployer is the sender. `minted = pm`, credited to the paired recipient. The window end, mint start and mint end are stored as absolute heights, `min(height + offset, 2³²−1)`.
 
 ### 5.2 Mint `m`
 
-Valid if the asset resolves ([§6](#6-asset-resolution)), the paired recipient exists, and:
+Valid if the asset resolves (§6), the paired recipient exists, and:
 
-- if the asset has a window and `height ≤ window end`, the sender is the deployer;
+- if the asset has a mint start, `height ≥ start`; if it has a mint end, `height ≤ end`. **Nobody mints outside the schedule, the deployer included** (`SC-027`);
+- if the asset has a deployer window and `height ≤ window end`, the sender is the deployer;
 - if the asset has a limit, `a ≤ limit`;
-- `a ≤ max − minted`. **There is no cutting to fit:** a mint larger than what remains fails whole.
+- `a ≤ max − minted`. **No cutting to fit:** a mint larger than what remains fails whole.
 
-Effect: `minted += a`; the **paired recipient** is credited. The sender is not credited.
+Effect: `minted += a`; the paired recipient is credited.
 
 ### 5.3 Transfer `t`
 
-Valid if the asset resolves, the paired recipient exists, the recipient is **not the sender**, and the sender's balance ≥ `a`.
+**Single** (no `n`): valid if the asset resolves, the paired recipient exists and is **not the sender**, and the sender's balance ≥ `a`. Effect: sender −`a`, recipient +`a`.
 
-Effect: sender −`a`, recipient +`a`, atomically.
+**Batch** (`n` present): the recipients are the next `n` non-`OP_RETURN` outputs after the operation. Valid if all `n` exist and are recipient outputs, **none is the sender**, `a × n` ≤ 2¹²⁸−1, and the sender's balance ≥ `a × n`. Effect: sender −`a × n`; each recipient output +`a` (an address listed twice receives twice). Any failure voids the whole batch; there is no partial payment (`SC-026`). One transaction pays up to 1000 people.
 
 ### 5.4 Burn `b`
 
-Valid if the asset resolves and the sender's balance ≥ `a`. Effect: sender −`a`, `burned += a`. `minted` is unchanged; circulating supply is `minted − burned`.
+Valid if the asset resolves and the sender's balance ≥ `a`. Effect: sender −`a`, `burned += a`. Circulating supply is `minted − burned`.
+
+### 5.5 Lock `k`
+
+Valid if the asset resolves, the paired recipient exists, and the sender's balance ≥ `a`. The recipient may be the sender. Effect: sender −`a`, and a **lock** of `a` is created on the paired output, keyed by its outpoint `txid:vout`, with the output's address as the lock's **owner**.
+
+A lock is a balance bound to a coin, the way an inscription transfer or a Ðune is. It exists so tokens can be sold without trusting anyone (§8).
+
+### 5.6 Lock settlement
+
+For every transaction at or above activation, **before its operations**, in input order: each input that spends a locked outpoint ends that lock, and its amount is credited to the transaction's **first recipient output** (first P2PKH output of at least 0.01 DOGE, in output order). If the transaction has no recipient output, the amount goes back to the lock's owner. Two locked inputs in one transaction both settle to that same output. Spending an outpoint that holds no lock moves nothing (`SC-028`, `SC-029`).
+
+Settlement does not need a proven sender: whoever can spend the coin moves the tokens, exactly as with Ðunes and inscriptions. Wallets MUST treat a locked output as holding tokens and MUST NOT spend it as plain DOGE: a payment that spends it sends the tokens to the payment's first recipient output.
 
 ---
 
 ## 6. Asset resolution
 
-- With `i`: it matches if the asset was deployed **earlier in this same transaction** with that ÐA and the same ticker, or if an asset with that ÐA exists and its ticker is the operation's ticker.
-- Without `i`: it matches only an asset deployed **earlier in this same transaction** with that ticker.
+- With `i`: it matches an asset deployed earlier in this same transaction with that ÐA and ticker, or an existing asset with that ÐA whose ticker is the operation's ticker.
+- Without `i`: it matches only an asset deployed earlier in this same transaction with that ticker.
 
-So a mint or transfer outside the deploy transaction MUST carry `i`.
+So every operation outside the deploy transaction MUST carry `i`.
 
 ---
 
 ## 7. State and order
 
-Per asset: ÐA, ticker, max, limit (or none), decimals, window end (or none), minted, burned, deploy height, deploy txid, deployer. Per `(ÐA, address hash)`: an integer balance; zero balances are removed.
+Per asset: ÐA, ticker, max, limit, decimals, window end, mint start, mint end, minted, burned, deploy height, deploy txid, deployer. Per `(ÐA, address)`: a balance, removed at zero. Per locked outpoint: ÐA, owner, amount.
 
-Order: block height ascending, transaction index ascending, output index ascending. A later operation sees the effect of an earlier one, **including inside one block and inside one transaction**: balances *and* the token's `minted` / `burned` totals. (An earlier build read token totals from before the block, so two mints in the same block each saw the full remaining supply and could mint past `x`; vectors `SC-020` and `SC-021` pin the correct behaviour.) Reorgs are handled by undoing a block's records.
-
----
-
-## 8. Conformance
-
-Run `npm test`. An implementation conforms if it produces the expected state for every vector in `vectors/conformance.json`, the expected payload (or none) for every entry in its `scripts` list, and the expected sender (or none) for every entry in its `senders` list. Two indexers compare whole ledgers with `stateDigest` in the reference: SHA-256 over sorted `T` and `B` lines, computed after the last transaction of a block. An indexer SHOULD serve it with the height and block hash, so wallets can check that two indexers agree. The vectors include the hardening cases in [§9.1](#91-hardening-rule-changes): an implementation that does not reject them is not conformant.
+Order: block height, then transaction index, then, inside a transaction, lock settlement in input order followed by operations in output order. Every step sees every earlier one, **inside one block and inside one transaction**: balances, locks, and a token's `minted` and `burned` (`SC-020`–`SC-022`; reading totals from before the block lets two mints in one block pass `x`). Reorgs undo a block's records.
 
 ---
 
-## 9. Differences from the earlier draft and from early dogex builds
+## 8. Selling without a custodian
 
-### 9.0 v1.1 canonical wire form
+A Treats balance lives on an address, so a seller cannot hand a buyer a pre-signed transfer: a later transfer could empty the balance before the buyer's transaction confirms, and the buyer would pay for nothing. A lock fixes that, because spending the locked coin is what moves the tokens, and a coin can be spent only once.
 
-| Change | Why |
+1. **List.** The seller locks the amount to one of their own outputs (`k`, recipient = self).
+2. **Sign the offer.** The seller signs **only** that locked input and **only** their payment output, with `SIGHASH_SINGLE | ANYONECANPAY`, input and payment at the same index. This is the same partially signed layout Ordinals and Doginals markets use.
+3. **Buy.** The buyer completes the transaction: their funding input at `vin[0]`, their own recipient output at `vout[0]`, the seller's locked input and payment at index 1, change after.
+4. **Settle.** The locked input settles to the first recipient output, the buyer's. The seller's signature guarantees the payment, and the spent coin guarantees the tokens. Both happen in one transaction or neither does.
+5. **Cancel.** The seller spends the locked coin to themselves.
+
+`T-SENDER-2` is unchanged: operations still need `SIGHASH_ALL`. A sale carries no operation, only a settlement. Vector `SC-028` runs this exact layout.
+
+---
+
+## 9. Conformance and agreement
+
+Run `npm test`. An implementation conforms if it produces the expected result for every entry in `vectors/conformance.json`: `parse`, `scripts`, `senders` and `scenarios`.
+
+Two indexers compare whole ledgers with `stateDigest` (reference): SHA-256 over the sorted lines `T <ÐA> <ticker> <max> <minted> <burned>`, `B <ÐA> <address> <balance>` and `L <txid>:<vout> <ÐA> <owner> <amount>`, computed after the last transaction of a block. An indexer SHOULD serve `{height, blockhash, digest}` so wallets can check that two indexers agree.
+
+---
+
+## 10. Design decisions
+
+### 10.1 Taken
+
+| Rule | Why |
 |---|---|
-| `T-CANON`: canonical compact JSON, ASCII only, no escapes, strings only, no duplicate keys | JSON libraries disagree on lone surrogates, duplicate keys and white space. A deploy plus a mint whose `i` was `"\ud800"` was a mint in the JavaScript reference and nothing in dogex (`P-027`–`P-033`, `SC-023`). |
-| `T-SCRIPT`: only data pushes after `OP_RETURN`, all complete | What is a "push" (`OP_1`–`OP_16`?) and what a truncated push means differed by library (`S-001`–`S-010`, `SC-024`). |
-| Ticker and `i` are not trimmed | The trim set differed between Rust and JavaScript (U+FEFF, U+0085). With ASCII-only payloads trimming bought nothing (`P-020`). |
-| A present, malformed `i` rejects the operation | It used to be dropped (`P-013`, `P-014`). |
-| `dec` has no leading zero | One spelling per value (`P-008`). |
+| Identity is the ÐA, tickers collide | Nobody can squat or snipe a name; there is nothing to race for. |
+| Sender proven by the spend, `SIGHASH_ALL` | The only safe way to know who is spending an address balance. A pushed key proves nothing. |
+| `T-CANON`, `T-SCRIPT` | Every place where two parsers could disagree is closed by the grammar, not by trusting a library. |
+| No cut-to-fit, strict optional fields | A mistyped field fails instead of turning into a default nobody meant. |
+| P2PKH only, 0.01 DOGE recipient floor | Every recipient can spend what it receives, and the output is relayable. |
+| Batch transfer (`n`) | Relay allows one `OP_RETURN` per transaction; without `n`, an airdrop to 500 people is 500 transactions. |
+| Mint schedule (`ms`, `me`) | A fair launch can open after people have seen the deploy and close on time, instead of being minted out by a script in the deploy's own block. Runes have the same terms. |
+| Lock (`k`) | Trustless sales (§8). Without it, every market needs a custodian or a vault signer. |
+| Lock settles to the first recipient output, else back to the owner | One rule, no index arithmetic, and it is exactly what the market layout needs. Returning to the owner when there is no recipient means a lock is never burned by accident. |
 
-### 9.0.1 Guidance for fair launches (not a rule)
+### 10.2 Considered and left out
 
-A deploy with no `l` lets the first minter take the whole supply in one transaction. A public fair mint SHOULD set `l`. A bonding-curve launch SHOULD put the supply in `pm` to the curve's vault and SHOULD NOT also open a public mint. The vault and its signer are outside this protocol: Treats proves who owns what, not that a curve paid fairly.
-
-### 9.1 Hardening (rule changes)
-
-| Change | Why |
+| Idea | Why not |
 |---|---|
-| Sender must be **proven** ([§3](#3-sender-and-recipient)) | Early builds took the sender from a public key pushed in the scriptSig, with no signature check. Spending a script that needs no signature while pushing someone else's key would have been believed (vectors `SC-016`, `SC-017`). |
-| `SIGHASH_ALL` required | A signature that does not cover the outputs lets a relayer rewrite the operation (`SC-018`). |
-| A present, invalid `l` rejects the deploy | It used to become "no limit" (`P-003`, `P-004`, `P-025`, `SC-014`). |
-| Recipients must be P2PKH | A P2SH recipient could not spend its balance (`SC-019`). |
-| Token totals are read from this block's pending state | Two mints in one block or transaction could exceed `x` (`SC-020`, `SC-021`); a same-transaction deploy-then-mint did not work (`SC-007`). |
+| Unique tickers | Brings back squatting and front-running, the problem the ÐA removes. |
+| Mint price paid to the deployer | Easy to dress up a rug as a launch. Priced launches use a vault and a curve outside the protocol (§11). |
+| Per-recipient amounts in a batch | Does not fit in 80 bytes. Equal amounts cover airdrops and payouts. |
+| P2SH (multisig) senders | Proving a P2SH spender needs script evaluation every indexer must agree on. Not worth the risk in v1. |
+| `approve` / allowances | Locks cover the real use (trading) without third-party spending rights. |
+| Metadata (logo, site) | No room. Point to it from a Doginal or the market listing. |
+| Cut-to-fit mints | Hides a failed mint as a partial success. |
+| A second `OP_RETURN` per transaction | Not relayed by default. |
 
-### 9.2 Behaviour the draft did not describe
+## 11. Fair launches (guidance, not a rule)
 
-- Pairing binds to the first non-`OP_RETURN` output after the operation, not "the output that immediately follows"; consecutive operations share it (`SC-004`, `SC-005`); an under-dust output voids the operation without looking further (`SC-003`).
-- A non-P2PKH recipient voids the operation (`SC-013`, `SC-019`).
-- Balances are keyed by hash160 alone. P2PKH is the only type that can hold or send a balance, so there is nothing to collide with.
+A deploy with no `l` lets the first minter take the whole supply in one transaction. A public mint SHOULD set `l`, and SHOULD set `ms` so the deploy is visible before minting opens. A bonding-curve launch SHOULD put the supply in `pm` to the curve's vault and SHOULD NOT also open a public mint. The vault and its signer are outside this protocol: Treats proves who owns what, not that a curve paid fairly.
 
-## 10. Sources
+## 12. Sources
 
-- dogex: `src/indexer/updater/treats.rs` (it runs this repo's `vectors/conformance.json` against the real indexer), `src/treats_identity.rs`, `src/indexer/protocol_activation.rs`, `src/dogetag.rs` (payload extraction), `src/indexer/tx_context.rs` (`proven_p2pkh_sender_hash160`).
-- The earlier launch draft (private notes), which this document supersedes.
-- Dogecoin Core relay limit: `MAX_OP_RETURN_RELAY = 83` script bytes (relay policy, not consensus).
+- dogex: `src/indexer/updater/treats.rs` (runs this repository's vectors against the real indexer), `src/treats_identity.rs`, `src/indexer/tx_context.rs` (`proven_p2pkh_sender_hash160`).
+- Dogecoin Core: `src/script/standard.h` (`MAX_OP_RETURN_RELAY = 83`), `src/policy/policy.cpp` (one `OP_RETURN` per standard transaction), `src/policy/policy.h` (dust limit).
+- The hardening history (sender proof, strict `l`, P2PKH recipients, same-block supply, canonical form) is in [changelog.md](changelog.md).

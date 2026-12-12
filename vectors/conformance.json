@@ -13,6 +13,8 @@
         "lim": "1000",
         "pm": null,
         "dw": null,
+        "ms": null,
+        "me": null,
         "dec": 0
       }
     },
@@ -28,6 +30,8 @@
         "lim": null,
         "pm": "345210",
         "dw": 2100000,
+        "ms": null,
+        "me": null,
         "dec": 0
       }
     },
@@ -104,12 +108,12 @@
     {
       "id": "P-012",
       "name": "mint with asset id",
-      "payload": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"1000\",\"i\":\"6494031:12\"}",
+      "payload": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"1000\",\"i\":\"6496031:12\"}",
       "expect": {
         "op": "m",
         "tick": "wow",
         "amt": "1000",
-        "assetId": "6494031:12"
+        "assetId": "6496031:12"
       }
     },
     {
@@ -244,6 +248,8 @@
         "lim": "10",
         "pm": null,
         "dw": null,
+        "ms": null,
+        "me": null,
         "dec": 0
       }
     },
@@ -364,6 +370,108 @@
           "ok": false
         }
       ]
+    },
+    {
+      "id": "P-034",
+      "name": "mint schedule: ms and me are positive block offsets; me below ms makes the deploy invalid",
+      "payloads": [
+        {
+          "payload": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"1000\",\"l\":\"10\",\"ms\":\"10\",\"me\":\"1440\"}",
+          "ok": true
+        },
+        {
+          "payload": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"1000\",\"ms\":\"10\"}",
+          "ok": true
+        },
+        {
+          "payload": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"1000\",\"me\":\"1\"}",
+          "ok": true
+        },
+        {
+          "payload": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"1000\",\"ms\":\"10\",\"me\":\"10\"}",
+          "ok": true
+        },
+        {
+          "payload": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"1000\",\"ms\":\"10\",\"me\":\"9\"}",
+          "ok": false
+        },
+        {
+          "payload": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"1000\",\"ms\":\"0\"}",
+          "ok": false
+        },
+        {
+          "payload": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"1000\",\"me\":\"010\"}",
+          "ok": false
+        },
+        {
+          "payload": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"1000\",\"ms\":\"4294967296\"}",
+          "ok": false
+        }
+      ]
+    },
+    {
+      "id": "P-035",
+      "name": "batch transfer: n is 2 to 1000, on t only",
+      "payloads": [
+        {
+          "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"5\",\"i\":\"6496031:1\",\"n\":\"2\"}",
+          "ok": true
+        },
+        {
+          "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"5\",\"i\":\"6496031:1\",\"n\":\"1000\"}",
+          "ok": true
+        },
+        {
+          "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"5\",\"i\":\"6496031:1\",\"n\":\"1\"}",
+          "ok": false
+        },
+        {
+          "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"5\",\"i\":\"6496031:1\",\"n\":\"1001\"}",
+          "ok": false
+        },
+        {
+          "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"5\",\"i\":\"6496031:1\",\"n\":\"02\"}",
+          "ok": false
+        },
+        {
+          "payload": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"5\",\"i\":\"6496031:1\",\"n\":\"2\"}",
+          "ok": false
+        },
+        {
+          "payload": "{\"p\":\"dt\",\"op\":\"b\",\"t\":\"WOW\",\"a\":\"5\",\"i\":\"6496031:1\",\"n\":\"2\"}",
+          "ok": false
+        },
+        {
+          "payload": "{\"p\":\"dt\",\"op\":\"k\",\"t\":\"WOW\",\"a\":\"5\",\"i\":\"6496031:1\",\"n\":\"2\"}",
+          "ok": false
+        }
+      ]
+    },
+    {
+      "id": "P-036",
+      "name": "lock k takes the transfer keys and nothing else",
+      "payloads": [
+        {
+          "payload": "{\"p\":\"dt\",\"op\":\"k\",\"t\":\"WOW\",\"a\":\"5\",\"i\":\"6496031:1\"}",
+          "ok": true
+        },
+        {
+          "payload": "{\"p\":\"dt\",\"op\":\"k\",\"t\":\"WOW\",\"a\":\"5\"}",
+          "ok": true
+        },
+        {
+          "payload": "{\"p\":\"dt\",\"op\":\"k\",\"t\":\"WOW\",\"a\":\"0\",\"i\":\"6496031:1\"}",
+          "ok": false
+        },
+        {
+          "payload": "{\"p\":\"dt\",\"op\":\"k\",\"t\":\"WOW\",\"a\":\"5\",\"i\":\"6496031:1\",\"x\":\"1\"}",
+          "ok": false
+        },
+        {
+          "payload": "{\"p\":\"dt\",\"op\":\"K\",\"t\":\"WOW\",\"a\":\"5\",\"i\":\"6496031:1\"}",
+          "ok": false
+        }
+      ]
     }
   ],
   "scenarios": [
@@ -372,7 +480,7 @@
       "name": "lifecycle: deploy, mint to a third party, transfer, burn",
       "txs": [
         {
-          "height": 6494031,
+          "height": 6496031,
           "txIndex": 1,
           "txid": "t1",
           "sender": "alice",
@@ -387,13 +495,13 @@
           ]
         },
         {
-          "height": 6494032,
+          "height": 6496032,
           "txIndex": 1,
           "txid": "t2",
           "sender": "bob",
           "outputs": [
             {
-              "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"100\",\"i\":\"6494031:1\"}"
+              "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"100\",\"i\":\"6496031:1\"}"
             },
             {
               "addr": "carol",
@@ -402,13 +510,13 @@
           ]
         },
         {
-          "height": 6494033,
+          "height": 6496033,
           "txIndex": 1,
           "txid": "t3",
           "sender": "carol",
           "outputs": [
             {
-              "data": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"40\",\"i\":\"6494031:1\"}"
+              "data": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"40\",\"i\":\"6496031:1\"}"
             },
             {
               "addr": "dave",
@@ -417,24 +525,24 @@
           ]
         },
         {
-          "height": 6494034,
+          "height": 6496034,
           "txIndex": 1,
           "txid": "t4",
           "sender": "dave",
           "outputs": [
             {
-              "data": "{\"p\":\"dt\",\"op\":\"b\",\"t\":\"WOW\",\"a\":\"10\",\"i\":\"6494031:1\"}"
+              "data": "{\"p\":\"dt\",\"op\":\"b\",\"t\":\"WOW\",\"a\":\"10\",\"i\":\"6496031:1\"}"
             }
           ]
         }
       ],
       "expect": {
         "balances": {
-          "6494031:1|carol": "60",
-          "6494031:1|dave": "30"
+          "6496031:1|carol": "60",
+          "6496031:1|dave": "30"
         },
         "tokens": {
-          "6494031:1": {
+          "6496031:1": {
             "minted": "100",
             "burned": "10"
           }
@@ -446,7 +554,7 @@
       "name": "a mint credits the paired output, never the sender",
       "txs": [
         {
-          "height": 6494031,
+          "height": 6496031,
           "txIndex": 1,
           "txid": "t1",
           "sender": "alice",
@@ -470,10 +578,10 @@
       ],
       "expect": {
         "balances": {
-          "6494031:1|bob": "500"
+          "6496031:1|bob": "500"
         },
         "tokens": {
-          "6494031:1": {
+          "6496031:1": {
             "minted": "500",
             "burned": "0"
           }
@@ -485,7 +593,7 @@
       "name": "paired output under 0.01 DOGE voids the op, and the search does not move on",
       "txs": [
         {
-          "height": 6494031,
+          "height": 6496031,
           "txIndex": 1,
           "txid": "t1",
           "sender": "alice",
@@ -500,13 +608,13 @@
           ]
         },
         {
-          "height": 6494032,
+          "height": 6496032,
           "txIndex": 1,
           "txid": "t2",
           "sender": "alice",
           "outputs": [
             {
-              "data": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"10\",\"i\":\"6494031:1\"}"
+              "data": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"10\",\"i\":\"6496031:1\"}"
             },
             {
               "addr": "bob",
@@ -521,7 +629,7 @@
       ],
       "expect": {
         "balances": {
-          "6494031:1|alice": "1000"
+          "6496031:1|alice": "1000"
         }
       }
     },
@@ -530,7 +638,7 @@
       "name": "OP_RETURNs between the op and its recipient are skipped over",
       "txs": [
         {
-          "height": 6494031,
+          "height": 6496031,
           "txIndex": 1,
           "txid": "t1",
           "sender": "alice",
@@ -545,13 +653,13 @@
           ]
         },
         {
-          "height": 6494032,
+          "height": 6496032,
           "txIndex": 1,
           "txid": "t2",
           "sender": "alice",
           "outputs": [
             {
-              "data": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"10\",\"i\":\"6494031:1\"}"
+              "data": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"10\",\"i\":\"6496031:1\"}"
             },
             {
               "data": "hello"
@@ -565,8 +673,8 @@
       ],
       "expect": {
         "balances": {
-          "6494031:1|alice": "990",
-          "6494031:1|bob": "10"
+          "6496031:1|alice": "990",
+          "6496031:1|bob": "10"
         }
       }
     },
@@ -575,7 +683,7 @@
       "name": "two ops in a row both pair to the same following output",
       "txs": [
         {
-          "height": 6494031,
+          "height": 6496031,
           "txIndex": 1,
           "txid": "t1",
           "sender": "alice",
@@ -590,16 +698,16 @@
           ]
         },
         {
-          "height": 6494032,
+          "height": 6496032,
           "txIndex": 1,
           "txid": "t2",
           "sender": "alice",
           "outputs": [
             {
-              "data": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"10\",\"i\":\"6494031:1\"}"
+              "data": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"10\",\"i\":\"6496031:1\"}"
             },
             {
-              "data": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"20\",\"i\":\"6494031:1\"}"
+              "data": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"20\",\"i\":\"6496031:1\"}"
             },
             {
               "addr": "bob",
@@ -610,8 +718,8 @@
       ],
       "expect": {
         "balances": {
-          "6494031:1|alice": "970",
-          "6494031:1|bob": "30"
+          "6496031:1|alice": "970",
+          "6496031:1|bob": "30"
         }
       }
     },
@@ -620,7 +728,7 @@
       "name": "self-transfer, overdraft and unknown token are ignored",
       "txs": [
         {
-          "height": 6494031,
+          "height": 6496031,
           "txIndex": 1,
           "txid": "t1",
           "sender": "alice",
@@ -635,27 +743,27 @@
           ]
         },
         {
-          "height": 6494032,
+          "height": 6496032,
           "txIndex": 1,
           "txid": "t2",
           "sender": "alice",
           "outputs": [
             {
-              "data": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"10\",\"i\":\"6494031:1\"}"
+              "data": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"10\",\"i\":\"6496031:1\"}"
             },
             {
               "addr": "alice",
               "value": 1000000
             },
             {
-              "data": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"101\",\"i\":\"6494031:1\"}"
+              "data": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"101\",\"i\":\"6496031:1\"}"
             },
             {
               "addr": "bob",
               "value": 1000000
             },
             {
-              "data": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"NOPE\",\"a\":\"1\",\"i\":\"6494031:1\"}"
+              "data": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"NOPE\",\"a\":\"1\",\"i\":\"6496031:1\"}"
             },
             {
               "addr": "bob",
@@ -666,7 +774,7 @@
       ],
       "expect": {
         "balances": {
-          "6494031:1|alice": "100"
+          "6496031:1|alice": "100"
         }
       }
     },
@@ -675,7 +783,7 @@
       "name": "same-tx deploy then mint needs no asset id; a second deploy in the tx is skipped",
       "txs": [
         {
-          "height": 6494031,
+          "height": 6496031,
           "txIndex": 7,
           "txid": "t1",
           "sender": "alice",
@@ -706,7 +814,7 @@
       ],
       "expect": {
         "balances": {
-          "6494031:7|bob": "1000"
+          "6496031:7|bob": "1000"
         },
         "tokenCount": 1
       }
@@ -716,7 +824,7 @@
       "name": "mint or transfer without an asset id fails outside the deploy tx",
       "txs": [
         {
-          "height": 6494031,
+          "height": 6496031,
           "txIndex": 1,
           "txid": "t1",
           "sender": "alice",
@@ -731,7 +839,7 @@
           ]
         },
         {
-          "height": 6494032,
+          "height": 6496032,
           "txIndex": 1,
           "txid": "t2",
           "sender": "alice",
@@ -755,7 +863,7 @@
       "name": "tickers may collide; each deploy is its own asset",
       "txs": [
         {
-          "height": 6494031,
+          "height": 6496031,
           "txIndex": 1,
           "txid": "t1",
           "sender": "alice",
@@ -770,7 +878,7 @@
           ]
         },
         {
-          "height": 6494032,
+          "height": 6496032,
           "txIndex": 1,
           "txid": "t2",
           "sender": "bob",
@@ -785,13 +893,13 @@
           ]
         },
         {
-          "height": 6494033,
+          "height": 6496033,
           "txIndex": 1,
           "txid": "t3",
           "sender": "bob",
           "outputs": [
             {
-              "data": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"50\",\"i\":\"6494031:1\"}"
+              "data": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"50\",\"i\":\"6496031:1\"}"
             },
             {
               "addr": "carol",
@@ -802,8 +910,8 @@
       ],
       "expect": {
         "balances": {
-          "6494031:1|alice": "100",
-          "6494032:1|bob": "200"
+          "6496031:1|alice": "100",
+          "6496032:1|bob": "200"
         },
         "tokenCount": 2
       }
@@ -813,7 +921,7 @@
       "name": "deployer-only window",
       "txs": [
         {
-          "height": 6494031,
+          "height": 6496031,
           "txIndex": 1,
           "txid": "t1",
           "sender": "alice",
@@ -828,13 +936,13 @@
           ]
         },
         {
-          "height": 6494036,
+          "height": 6496036,
           "txIndex": 1,
           "txid": "t2",
           "sender": "bob",
           "outputs": [
             {
-              "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"10\",\"i\":\"6494031:1\"}"
+              "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"10\",\"i\":\"6496031:1\"}"
             },
             {
               "addr": "bob",
@@ -843,13 +951,13 @@
           ]
         },
         {
-          "height": 6494037,
+          "height": 6496037,
           "txIndex": 1,
           "txid": "t3",
           "sender": "alice",
           "outputs": [
             {
-              "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"20\",\"i\":\"6494031:1\"}"
+              "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"20\",\"i\":\"6496031:1\"}"
             },
             {
               "addr": "carol",
@@ -858,13 +966,13 @@
           ]
         },
         {
-          "height": 6494041,
+          "height": 6496041,
           "txIndex": 1,
           "txid": "t4",
           "sender": "bob",
           "outputs": [
             {
-              "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"30\",\"i\":\"6494031:1\"}"
+              "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"30\",\"i\":\"6496031:1\"}"
             },
             {
               "addr": "bob",
@@ -873,13 +981,13 @@
           ]
         },
         {
-          "height": 6494042,
+          "height": 6496042,
           "txIndex": 1,
           "txid": "t5",
           "sender": "bob",
           "outputs": [
             {
-              "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"40\",\"i\":\"6494031:1\"}"
+              "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"40\",\"i\":\"6496031:1\"}"
             },
             {
               "addr": "bob",
@@ -888,11 +996,11 @@
           ]
         }
       ],
-      "note": "The window is inclusive: it ends at deploy height + dw (6494041), so bob's mint at 6494041 is still refused and the one at 6494042 is accepted.",
+      "note": "The window is inclusive: it ends at deploy height + dw (6496041), so bob's mint at 6496041 is still refused and the one at 6496042 is accepted.",
       "expect": {
         "balances": {
-          "6494031:1|carol": "20",
-          "6494031:1|bob": "40"
+          "6496031:1|carol": "20",
+          "6496031:1|bob": "40"
         }
       }
     },
@@ -901,7 +1009,7 @@
       "name": "operations before activation are ignored",
       "txs": [
         {
-          "height": 6493999,
+          "height": 6495999,
           "txIndex": 1,
           "txid": "t1",
           "sender": "alice",
@@ -916,7 +1024,7 @@
           ]
         },
         {
-          "height": 6494000,
+          "height": 6496000,
           "txIndex": 1,
           "txid": "t2",
           "sender": "alice",
@@ -933,7 +1041,7 @@
       ],
       "expect": {
         "balances": {
-          "6494000:1|alice": "1000"
+          "6496000:1|alice": "1000"
         },
         "tokenCount": 1
       }
@@ -943,7 +1051,7 @@
       "name": "a transaction whose sender is not proven is ignored whole",
       "txs": [
         {
-          "height": 6494031,
+          "height": 6496031,
           "txIndex": 1,
           "txid": "t1",
           "sender": null,
@@ -971,7 +1079,7 @@
       "name": "a recipient output with no address (not P2PKH or P2SH) voids the op",
       "txs": [
         {
-          "height": 6494031,
+          "height": 6496031,
           "txIndex": 1,
           "txid": "t1",
           "sender": "alice",
@@ -996,7 +1104,7 @@
       "name": "a deploy with an invalid mint limit is rejected, so no token exists",
       "txs": [
         {
-          "height": 6494031,
+          "height": 6496031,
           "txIndex": 1,
           "txid": "t1",
           "sender": "alice",
@@ -1011,13 +1119,13 @@
           ]
         },
         {
-          "height": 6494032,
+          "height": 6496032,
           "txIndex": 1,
           "txid": "t2",
           "sender": "bob",
           "outputs": [
             {
-              "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"1000\",\"i\":\"6494031:1\"}"
+              "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"1000\",\"i\":\"6496031:1\"}"
             },
             {
               "addr": "bob",
@@ -1036,7 +1144,7 @@
       "name": "mint beyond remaining supply is refused whole, not cut to fit",
       "txs": [
         {
-          "height": 6494031,
+          "height": 6496031,
           "txIndex": 1,
           "txid": "t1",
           "sender": "alice",
@@ -1051,13 +1159,13 @@
           ]
         },
         {
-          "height": 6494032,
+          "height": 6496032,
           "txIndex": 1,
           "txid": "t2",
           "sender": "bob",
           "outputs": [
             {
-              "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"11\",\"i\":\"6494031:1\"}"
+              "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"11\",\"i\":\"6496031:1\"}"
             },
             {
               "addr": "bob",
@@ -1066,13 +1174,13 @@
           ]
         },
         {
-          "height": 6494033,
+          "height": 6496033,
           "txIndex": 1,
           "txid": "t3",
           "sender": "bob",
           "outputs": [
             {
-              "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"10\",\"i\":\"6494031:1\"}"
+              "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"10\",\"i\":\"6496031:1\"}"
             },
             {
               "addr": "bob",
@@ -1083,11 +1191,11 @@
       ],
       "expect": {
         "balances": {
-          "6494031:1|alice": "90",
-          "6494031:1|bob": "10"
+          "6496031:1|alice": "90",
+          "6496031:1|bob": "10"
         },
         "tokens": {
-          "6494031:1": {
+          "6496031:1": {
             "minted": "100"
           }
         }
@@ -1098,7 +1206,7 @@
       "name": "spoofed sender: Mallory pushes Alice's key but signs with her own",
       "txs": [
         {
-          "height": 6494031,
+          "height": 6496031,
           "txIndex": 1,
           "txid": "t1",
           "sender": "alice",
@@ -1113,7 +1221,7 @@
           ]
         },
         {
-          "height": 6494032,
+          "height": 6496032,
           "txIndex": 1,
           "txid": "t2",
           "sender": null,
@@ -1124,7 +1232,7 @@
           },
           "outputs": [
             {
-              "data": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"1000\",\"i\":\"6494031:1\"}"
+              "data": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"1000\",\"i\":\"6496031:1\"}"
             },
             {
               "addr": "mallory",
@@ -1135,7 +1243,7 @@
       ],
       "expect": {
         "balances": {
-          "6494031:1|alice": "1000"
+          "6496031:1|alice": "1000"
         }
       }
     },
@@ -1144,7 +1252,7 @@
       "name": "spoofed sender: a script that needs no signature carries Alice's key as a bare push",
       "txs": [
         {
-          "height": 6494031,
+          "height": 6496031,
           "txIndex": 1,
           "txid": "t1",
           "sender": "alice",
@@ -1159,7 +1267,7 @@
           ]
         },
         {
-          "height": 6494032,
+          "height": 6496032,
           "txIndex": 1,
           "txid": "t2",
           "sender": null,
@@ -1169,17 +1277,17 @@
           },
           "outputs": [
             {
-              "data": "{\"p\":\"dt\",\"op\":\"b\",\"t\":\"WOW\",\"a\":\"1000\",\"i\":\"6494031:1\"}"
+              "data": "{\"p\":\"dt\",\"op\":\"b\",\"t\":\"WOW\",\"a\":\"1000\",\"i\":\"6496031:1\"}"
             }
           ]
         }
       ],
       "expect": {
         "balances": {
-          "6494031:1|alice": "1000"
+          "6496031:1|alice": "1000"
         },
         "tokens": {
-          "6494031:1": {
+          "6496031:1": {
             "burned": "0"
           }
         }
@@ -1190,7 +1298,7 @@
       "name": "a sender who signs with a SIGHASH other than ALL is not proven",
       "txs": [
         {
-          "height": 6494031,
+          "height": 6496031,
           "txIndex": 1,
           "txid": "t1",
           "sender": "alice",
@@ -1205,7 +1313,7 @@
           ]
         },
         {
-          "height": 6494032,
+          "height": 6496032,
           "txIndex": 1,
           "txid": "t2",
           "sender": null,
@@ -1216,7 +1324,7 @@
           },
           "outputs": [
             {
-              "data": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"10\",\"i\":\"6494031:1\"}"
+              "data": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"10\",\"i\":\"6496031:1\"}"
             },
             {
               "addr": "bob",
@@ -1227,7 +1335,7 @@
       ],
       "expect": {
         "balances": {
-          "6494031:1|alice": "1000"
+          "6496031:1|alice": "1000"
         }
       }
     },
@@ -1236,7 +1344,7 @@
       "name": "a P2SH output is never a recipient, so tokens cannot be sent where they could not be spent",
       "txs": [
         {
-          "height": 6494031,
+          "height": 6496031,
           "txIndex": 1,
           "txid": "t1",
           "sender": "alice",
@@ -1251,13 +1359,13 @@
           ]
         },
         {
-          "height": 6494032,
+          "height": 6496032,
           "txIndex": 1,
           "txid": "t2",
           "sender": "alice",
           "outputs": [
             {
-              "data": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"10\",\"i\":\"6494031:1\"}"
+              "data": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"10\",\"i\":\"6496031:1\"}"
             },
             {
               "p2sh": "bob",
@@ -1268,7 +1376,7 @@
       ],
       "expect": {
         "balances": {
-          "6494031:1|alice": "1000"
+          "6496031:1|alice": "1000"
         }
       }
     },
@@ -1277,7 +1385,7 @@
       "name": "two mints in one transaction cannot exceed the maximum supply",
       "txs": [
         {
-          "height": 6494031,
+          "height": 6496031,
           "txIndex": 1,
           "txid": "t6494031-1",
           "sender": "alice",
@@ -1292,20 +1400,20 @@
           ]
         },
         {
-          "height": 6494032,
+          "height": 6496032,
           "txIndex": 1,
           "txid": "t6494032-1",
           "sender": "bob",
           "outputs": [
             {
-              "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"100\",\"i\":\"6494031:1\"}"
+              "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"100\",\"i\":\"6496031:1\"}"
             },
             {
               "addr": "carol",
               "value": 1000000
             },
             {
-              "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"100\",\"i\":\"6494031:1\"}"
+              "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"100\",\"i\":\"6496031:1\"}"
             },
             {
               "addr": "dave",
@@ -1316,10 +1424,10 @@
       ],
       "expect": {
         "balances": {
-          "6494031:1|carol": "100"
+          "6496031:1|carol": "100"
         },
         "tokens": {
-          "6494031:1": {
+          "6496031:1": {
             "minted": "100"
           }
         }
@@ -1330,7 +1438,7 @@
       "name": "two mints in different transactions of the same block cannot exceed the maximum supply (transactions of equal height form one block)",
       "txs": [
         {
-          "height": 6494031,
+          "height": 6496031,
           "txIndex": 1,
           "txid": "t6494031-1",
           "sender": "alice",
@@ -1345,13 +1453,13 @@
           ]
         },
         {
-          "height": 6494032,
+          "height": 6496032,
           "txIndex": 1,
           "txid": "t6494032-1",
           "sender": "bob",
           "outputs": [
             {
-              "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"100\",\"i\":\"6494031:1\"}"
+              "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"100\",\"i\":\"6496031:1\"}"
             },
             {
               "addr": "carol",
@@ -1360,13 +1468,13 @@
           ]
         },
         {
-          "height": 6494032,
+          "height": 6496032,
           "txIndex": 2,
           "txid": "t6494032-2",
           "sender": "bob",
           "outputs": [
             {
-              "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"100\",\"i\":\"6494031:1\"}"
+              "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"100\",\"i\":\"6496031:1\"}"
             },
             {
               "addr": "dave",
@@ -1377,10 +1485,10 @@
       ],
       "expect": {
         "balances": {
-          "6494031:1|carol": "100"
+          "6496031:1|carol": "100"
         },
         "tokens": {
-          "6494031:1": {
+          "6496031:1": {
             "minted": "100"
           }
         }
@@ -1391,7 +1499,7 @@
       "name": "a transfer sees the balance a mint credited earlier in the same block",
       "txs": [
         {
-          "height": 6494031,
+          "height": 6496031,
           "txIndex": 1,
           "txid": "t6494031-1",
           "sender": "alice",
@@ -1406,13 +1514,13 @@
           ]
         },
         {
-          "height": 6494032,
+          "height": 6496032,
           "txIndex": 1,
           "txid": "t6494032-1",
           "sender": "bob",
           "outputs": [
             {
-              "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"100\",\"i\":\"6494031:1\"}"
+              "data": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"100\",\"i\":\"6496031:1\"}"
             },
             {
               "addr": "carol",
@@ -1421,13 +1529,13 @@
           ]
         },
         {
-          "height": 6494032,
+          "height": 6496032,
           "txIndex": 2,
           "txid": "t6494032-2",
           "sender": "carol",
           "outputs": [
             {
-              "data": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"60\",\"i\":\"6494031:1\"}"
+              "data": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"60\",\"i\":\"6496031:1\"}"
             },
             {
               "addr": "dave",
@@ -1438,8 +1546,8 @@
       ],
       "expect": {
         "balances": {
-          "6494031:1|carol": "40",
-          "6494031:1|dave": "60"
+          "6496031:1|carol": "40",
+          "6496031:1|dave": "60"
         }
       }
     },
@@ -1448,7 +1556,7 @@
       "name": "a mint whose i holds an escape is not applied, even after a same-tx deploy",
       "txs": [
         {
-          "height": 6494031,
+          "height": 6496031,
           "txIndex": 1,
           "txid": "t1",
           "sender": "alice",
@@ -1470,7 +1578,7 @@
         "tokenCount": 1,
         "balances": {},
         "tokens": {
-          "6494031:1": {
+          "6496031:1": {
             "minted": "0"
           }
         }
@@ -1481,7 +1589,7 @@
       "name": "a raw script with a stray opcode is ignored; a clean multi-push one is read",
       "txs": [
         {
-          "height": 6494031,
+          "height": 6496031,
           "txIndex": 1,
           "txid": "t1",
           "sender": "alice",
@@ -1496,7 +1604,7 @@
           ]
         },
         {
-          "height": 6494031,
+          "height": 6496031,
           "txIndex": 2,
           "txid": "t2",
           "sender": "alice",
@@ -1514,7 +1622,7 @@
       "expect": {
         "tokenCount": 1,
         "balances": {
-          "6494031:2|alice": "100"
+          "6496031:2|alice": "100"
         }
       }
     },
@@ -1523,7 +1631,7 @@
       "name": "an OP_RETURN that is not a candidate (over 83 bytes) is still skipped when pairing; the next output is the recipient",
       "txs": [
         {
-          "height": 6494031,
+          "height": 6496031,
           "txIndex": 1,
           "txid": "t1",
           "sender": "alice",
@@ -1544,7 +1652,618 @@
       "expect": {
         "tokenCount": 1,
         "balances": {
-          "6494031:1|bob": "100"
+          "6496031:1|bob": "100"
+        }
+      }
+    },
+    {
+      "id": "SC-026",
+      "name": "batch transfer pays the next n outputs a each; any bad recipient, the sender among them, too few outputs or too little balance voids the whole operation",
+      "txs": [
+        {
+          "height": 6496031,
+          "txIndex": 1,
+          "txid": "t1",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"1000\",\"pm\":\"1000\"}"
+            },
+            {
+              "addr": "alice",
+              "value": 1000000
+            }
+          ]
+        },
+        {
+          "height": 6496032,
+          "txIndex": 1,
+          "txid": "t2",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"t\",\"a\":\"100\",\"n\":\"3\",\"t\":\"WOW\",\"i\":\"6496031:1\"}"
+            },
+            {
+              "addr": "bob",
+              "value": 1000000
+            },
+            {
+              "addr": "carol",
+              "value": 1000000
+            },
+            {
+              "addr": "dave",
+              "value": 1000000
+            },
+            {
+              "addr": "alice",
+              "value": 5000000
+            }
+          ]
+        },
+        {
+          "height": 6496033,
+          "txIndex": 1,
+          "txid": "t3",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"t\",\"a\":\"1\",\"n\":\"2\",\"t\":\"WOW\",\"i\":\"6496031:1\"}"
+            },
+            {
+              "addr": "bob",
+              "value": 1000000
+            },
+            {
+              "p2sh": "x",
+              "value": 1000000
+            }
+          ]
+        },
+        {
+          "height": 6496034,
+          "txIndex": 1,
+          "txid": "t4",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"t\",\"a\":\"1\",\"n\":\"2\",\"t\":\"WOW\",\"i\":\"6496031:1\"}"
+            },
+            {
+              "addr": "bob",
+              "value": 1000000
+            },
+            {
+              "addr": "alice",
+              "value": 1000000
+            }
+          ]
+        },
+        {
+          "height": 6496035,
+          "txIndex": 1,
+          "txid": "t5",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"t\",\"a\":\"1\",\"n\":\"3\",\"t\":\"WOW\",\"i\":\"6496031:1\"}"
+            },
+            {
+              "addr": "bob",
+              "value": 1000000
+            },
+            {
+              "addr": "carol",
+              "value": 1000000
+            }
+          ]
+        },
+        {
+          "height": 6496036,
+          "txIndex": 1,
+          "txid": "t6",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"t\",\"a\":\"1\",\"n\":\"2\",\"t\":\"WOW\",\"i\":\"6496031:1\"}"
+            },
+            {
+              "addr": "bob",
+              "value": 1000000
+            },
+            {
+              "addr": "carol",
+              "value": 999999
+            }
+          ]
+        },
+        {
+          "height": 6496037,
+          "txIndex": 1,
+          "txid": "t7",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"t\",\"a\":\"400\",\"n\":\"2\",\"t\":\"WOW\",\"i\":\"6496031:1\"}"
+            },
+            {
+              "addr": "bob",
+              "value": 1000000
+            },
+            {
+              "addr": "carol",
+              "value": 1000000
+            }
+          ]
+        },
+        {
+          "height": 6496038,
+          "txIndex": 1,
+          "txid": "t8",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"t\",\"a\":\"350\",\"n\":\"2\",\"t\":\"WOW\",\"i\":\"6496031:1\"}"
+            },
+            {
+              "addr": "erin",
+              "value": 1000000
+            },
+            {
+              "addr": "erin",
+              "value": 1000000
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "balances": {
+          "6496031:1|bob": "100",
+          "6496031:1|carol": "100",
+          "6496031:1|dave": "100",
+          "6496031:1|erin": "700"
+        }
+      }
+    },
+    {
+      "id": "SC-027",
+      "name": "mint schedule: no mint before deploy+ms or after deploy+me, not even by the deployer; the deployer window still applies inside the schedule",
+      "txs": [
+        {
+          "height": 6496031,
+          "txIndex": 1,
+          "txid": "t1",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"1000\",\"l\":\"10\",\"ms\":\"10\",\"me\":\"20\",\"dw\":\"12\"}"
+            },
+            {
+              "addr": "alice",
+              "value": 1000000
+            }
+          ]
+        },
+        {
+          "height": 6496040,
+          "txIndex": 1,
+          "txid": "t2",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"m\",\"a\":\"10\",\"t\":\"WOW\",\"i\":\"6496031:1\"}"
+            },
+            {
+              "addr": "alice",
+              "value": 1000000
+            }
+          ]
+        },
+        {
+          "height": 6496041,
+          "txIndex": 1,
+          "txid": "t3",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"m\",\"a\":\"10\",\"t\":\"WOW\",\"i\":\"6496031:1\"}"
+            },
+            {
+              "addr": "alice",
+              "value": 1000000
+            }
+          ]
+        },
+        {
+          "height": 6496042,
+          "txIndex": 1,
+          "txid": "t4",
+          "sender": "bob",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"m\",\"a\":\"10\",\"t\":\"WOW\",\"i\":\"6496031:1\"}"
+            },
+            {
+              "addr": "bob",
+              "value": 1000000
+            }
+          ]
+        },
+        {
+          "height": 6496043,
+          "txIndex": 1,
+          "txid": "t5",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"m\",\"a\":\"10\",\"t\":\"WOW\",\"i\":\"6496031:1\"}"
+            },
+            {
+              "addr": "alice",
+              "value": 1000000
+            }
+          ]
+        },
+        {
+          "height": 6496044,
+          "txIndex": 1,
+          "txid": "t6",
+          "sender": "bob",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"m\",\"a\":\"10\",\"t\":\"WOW\",\"i\":\"6496031:1\"}"
+            },
+            {
+              "addr": "bob",
+              "value": 1000000
+            }
+          ]
+        },
+        {
+          "height": 6496051,
+          "txIndex": 1,
+          "txid": "t7",
+          "sender": "bob",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"m\",\"a\":\"10\",\"t\":\"WOW\",\"i\":\"6496031:1\"}"
+            },
+            {
+              "addr": "bob",
+              "value": 1000000
+            }
+          ]
+        },
+        {
+          "height": 6496052,
+          "txIndex": 1,
+          "txid": "t8",
+          "sender": "bob",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"m\",\"a\":\"10\",\"t\":\"WOW\",\"i\":\"6496031:1\"}"
+            },
+            {
+              "addr": "bob",
+              "value": 1000000
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "balances": {
+          "6496031:1|alice": "20",
+          "6496031:1|bob": "20"
+        },
+        "tokens": {
+          "6496031:1": {
+            "minted": "40",
+            "mintStart": 6496041,
+            "mintEnd": 6496051
+          }
+        }
+      }
+    },
+    {
+      "id": "SC-028",
+      "name": "lock and trustless sale: the seller locks tokens to an output; a later tx that spends that outpoint settles them to its first P2PKH output, here the buyer (the seller signed only its input and its payment, SIGHASH_SINGLE|ANYONECANPAY, so the tx has no proven sender)",
+      "txs": [
+        {
+          "height": 6496031,
+          "txIndex": 1,
+          "txid": "t1",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"1000\",\"pm\":\"1000\"}"
+            },
+            {
+              "addr": "alice",
+              "value": 1000000
+            }
+          ]
+        },
+        {
+          "height": 6496032,
+          "txIndex": 1,
+          "txid": "t2",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"k\",\"a\":\"300\",\"t\":\"WOW\",\"i\":\"6496031:1\"}"
+            },
+            {
+              "addr": "alice",
+              "value": 1000000
+            },
+            {
+              "addr": "alice",
+              "value": 5000000
+            }
+          ]
+        },
+        {
+          "height": 6496033,
+          "txIndex": 1,
+          "txid": "t3",
+          "sender": null,
+          "outputs": [
+            {
+              "addr": "bob",
+              "value": 1000000
+            },
+            {
+              "addr": "alice",
+              "value": 500000000
+            },
+            {
+              "addr": "bob",
+              "value": 3000000
+            }
+          ],
+          "inputs": [
+            {
+              "txid": "f0",
+              "vout": 0
+            },
+            {
+              "txid": "t2",
+              "vout": 1
+            }
+          ]
+        },
+        {
+          "height": 6496034,
+          "txIndex": 1,
+          "txid": "t4",
+          "sender": "bob",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"t\",\"a\":\"50\",\"t\":\"WOW\",\"i\":\"6496031:1\"}"
+            },
+            {
+              "addr": "carol",
+              "value": 1000000
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "balances": {
+          "6496031:1|alice": "700",
+          "6496031:1|bob": "250",
+          "6496031:1|carol": "50"
+        }
+      }
+    },
+    {
+      "id": "SC-029",
+      "name": "locks: no P2PKH output returns the tokens to the lock owner; a lock needs balance and a recipient; spending an outpoint that holds no lock moves nothing; a lock to another address is a transfer in a UTXO; two locked outpoints in one tx settle to the same output",
+      "txs": [
+        {
+          "height": 6496031,
+          "txIndex": 1,
+          "txid": "t1",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"1000\",\"pm\":\"1000\"}"
+            },
+            {
+              "addr": "alice",
+              "value": 1000000
+            }
+          ]
+        },
+        {
+          "height": 6496032,
+          "txIndex": 1,
+          "txid": "t2",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"k\",\"a\":\"2000\",\"t\":\"WOW\",\"i\":\"6496031:1\"}"
+            },
+            {
+              "addr": "alice",
+              "value": 1000000
+            }
+          ]
+        },
+        {
+          "height": 6496033,
+          "txIndex": 1,
+          "txid": "t3",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"k\",\"a\":\"100\",\"t\":\"WOW\",\"i\":\"6496031:1\"}"
+            },
+            {
+              "p2sh": "v",
+              "value": 1000000
+            }
+          ]
+        },
+        {
+          "height": 6496034,
+          "txIndex": 1,
+          "txid": "t4",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"k\",\"a\":\"100\",\"t\":\"WOW\",\"i\":\"6496031:1\"}"
+            },
+            {
+              "addr": "alice",
+              "value": 1000000
+            }
+          ]
+        },
+        {
+          "height": 6496035,
+          "txIndex": 1,
+          "txid": "t5",
+          "sender": null,
+          "outputs": [
+            {
+              "p2sh": "v",
+              "value": 2000000
+            },
+            {
+              "addr": "dave",
+              "value": 999999
+            }
+          ],
+          "inputs": [
+            {
+              "txid": "t4",
+              "vout": 1
+            }
+          ]
+        },
+        {
+          "height": 6496036,
+          "txIndex": 1,
+          "txid": "t6",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"k\",\"a\":\"200\",\"t\":\"WOW\",\"i\":\"6496031:1\"}"
+            },
+            {
+              "addr": "bob",
+              "value": 1000000
+            }
+          ]
+        },
+        {
+          "height": 6496037,
+          "txIndex": 1,
+          "txid": "t7",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"k\",\"a\":\"300\",\"t\":\"WOW\",\"i\":\"6496031:1\"}"
+            },
+            {
+              "addr": "alice",
+              "value": 1000000
+            }
+          ]
+        },
+        {
+          "height": 6496038,
+          "txIndex": 1,
+          "txid": "t8",
+          "sender": "dave",
+          "outputs": [
+            {
+              "addr": "carol",
+              "value": 1000000
+            }
+          ],
+          "inputs": [
+            {
+              "txid": "t1",
+              "vout": 1
+            },
+            {
+              "txid": "t6",
+              "vout": 1
+            },
+            {
+              "txid": "t7",
+              "vout": 1
+            }
+          ]
+        },
+        {
+          "height": 6496039,
+          "txIndex": 1,
+          "txid": "t9",
+          "sender": "dave",
+          "outputs": [
+            {
+              "addr": "erin",
+              "value": 1000000
+            }
+          ],
+          "inputs": [
+            {
+              "txid": "t6",
+              "vout": 1
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "balances": {
+          "6496031:1|alice": "500",
+          "6496031:1|carol": "500"
+        }
+      }
+    },
+    {
+      "id": "SC-030",
+      "name": "activation: nothing below block 6,496,000 counts, including a lock spent later",
+      "txs": [
+        {
+          "height": 6495999,
+          "txIndex": 1,
+          "txid": "t0",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"OLD\",\"x\":\"1000\",\"pm\":\"1000\"}"
+            },
+            {
+              "addr": "alice",
+              "value": 1000000
+            }
+          ]
+        },
+        {
+          "height": 6496031,
+          "txIndex": 1,
+          "txid": "t1",
+          "sender": "alice",
+          "outputs": [
+            {
+              "data": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"WOW\",\"x\":\"1000\",\"pm\":\"1000\"}"
+            },
+            {
+              "addr": "alice",
+              "value": 1000000
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "tokenCount": 1,
+        "balances": {
+          "6496031:1|alice": "1000"
         }
       }
     }

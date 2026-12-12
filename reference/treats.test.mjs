@@ -41,12 +41,12 @@ for (const sc of vectors.scenarios) {
 test('the script limit is 83 bytes: an 80-byte payload fits, 81 does not', () => {
   // A long tx index makes the asset id long, so a transfer reaches 80 bytes with an 18-digit amount.
   const TX_INDEX = 12345678901;
-  const ID = `6494031:${TX_INDEX}`;
+  const ID = `6496031:${TX_INDEX}`;
   const BIG = '999999999999999999';
   const deploy = `{"p":"dt","op":"d","t":"WOW","x":"${BIG}","pm":"${BIG}"}`;
   assert.equal(deploy.length, 80); // the deploy itself must fit, or there is nothing to move
   const s = newState();
-  applyTx(s, { height: 6494031, txIndex: TX_INDEX, txid: 't1', sender: 'alice', outputs: [{ data: deploy }, { addr: 'alice', value: 1_000_000 }] });
+  applyTx(s, { height: 6496031, txIndex: TX_INDEX, txid: 't1', sender: 'alice', outputs: [{ data: deploy }, { addr: 'alice', value: 1_000_000 }] });
   assert.equal(stateDump(s).balances[`${ID}|alice`], BIG);
 
   const make = (len) => {
@@ -60,7 +60,7 @@ test('the script limit is 83 bytes: an 80-byte payload fits, 81 does not', () =>
   assert.equal(scriptLen(81), MAX_SCRIPT_LEN + 1);
   for (const [payload, moves] of [[at81, false], [at80, true]]) {
     const before = stateDump(s).balances[`${ID}|bob`] ?? '0';
-    applyTx(s, { height: 6494032, txIndex: 1, txid: 'x', sender: 'alice', outputs: [{ data: payload }, { addr: 'bob', value: 1_000_000 }] });
+    applyTx(s, { height: 6496032, txIndex: 1, txid: 'x', sender: 'alice', outputs: [{ data: payload }, { addr: 'bob', value: 1_000_000 }] });
     const after = stateDump(s).balances[`${ID}|bob`] ?? '0';
     assert.equal(after !== before, moves, `${payload.length} bytes`);
   }

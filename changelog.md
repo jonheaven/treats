@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.0, greenfield at block 6,496,000
+
+- **Activation moved to block 6,496,000.** No `p:"dt"` payload was ever mined (checked on chain from 6,494,000), so this is a clean start with one ruleset.
+- **Batch transfer** `n` (2–1000): one transaction pays the next `n` outputs `a` each. All or nothing. Dogecoin relays one `OP_RETURN` per transaction, so without it an airdrop is one transaction per person.
+- **Mint schedule** `ms` / `me`: block offsets from the deploy; nobody mints outside them, the deployer included.
+- **Lock** `k`: binds an amount to an output; spending that output settles it to the spending transaction's first P2PKH output of at least 0.01 DOGE (else back to the owner), before any operation and without a proven sender. Enables trustless partially signed sales (spec §8).
+- Spec rewritten as one greenfield document; design decisions and rejected ideas in spec §10. `docs/WHY-TREATS.md`: Treats vs DRC-20 vs Ðunes. Digest gains `L` lines for open locks.
+- Vectors `P-034`–`P-036`, `SC-026`–`SC-030`; every height in the vectors moved by +2,000. 95 tests.
+
 ## 1.1.1, clarifications (no rule change)
 
 - Spec §2 defines the three terms the rules rely on, as dogex implements them: an `OP_RETURN` output (script starts with `0x6a`, any length), a P2PKH output (the exact 25-byte script) and a data push (opcode `0x00`–`0x4e`, complete; `OP_0` counts).
