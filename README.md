@@ -36,7 +36,7 @@ Needs Node 18 or later. No install step.
 ## Relationship to other standards
 
 - **DRC-20** (inscription tokens): a separate ledger. See the comparison.
-- **Universal DRC-20** (`p:"drc-20"` in an `OP_RETURN`): an early experiment, superseded by Treats.
+- **Universal DRC-20** (`p:"drc-20"` JSON in an `OP_RETURN`, 2025): the experiment Treats grew from. Treats does **not** read or import it. Its operations were never specified, at least two JSON dialects are on chain (`max`/`lim` and `m`/`l`), and the site that defined it is gone, so any import would mean guessing its rules. Treats starts clean at block 6,494,000.
 - **Ðunes**: the UTXO-native standard; Treats is the lighter, collidable-ticker lane.
 
 ## License
