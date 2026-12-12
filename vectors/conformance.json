@@ -1,5 +1,5 @@
 {
-  "note": "Payloads are canonical compact JSON (T-CANON, v1.1) in an OP_RETURN. `scripts` vectors give a raw script hex and the payload it yields (null = output ignored, T-SCRIPT). Amounts are strings. Expected values were derived by hand from spec.md and are checked both by reference/treats.mjs and by the dogex indexer (which signs real transactions for them). A tx with sender null has no proven sender; \"attempt\" says how the test builds it.",
+  "note": "Payloads are canonical compact JSON (T-CANON) in an OP_RETURN. `scripts` vectors give a raw script hex and the payload it yields (null = output ignored, T-SCRIPT). Amounts are strings. Expected values were derived by hand from spec.md and are checked both by reference/treats.mjs and by the dogex indexer (which signs real transactions for them). A tx with sender null has no proven sender; \"attempt\" says how the test builds it.",
   "parse": [
     {
       "id": "P-001",
@@ -67,7 +67,7 @@
     },
     {
       "id": "P-008",
-      "name": "decimals 0-18 ok, 19 rejected, leading zero rejected (v1.1)",
+      "name": "decimals 0-18 ok, 19 rejected, leading zero rejected",
       "payloads": [
         {
           "payload": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"A\",\"x\":\"10\",\"dec\":\"18\"}",
@@ -118,13 +118,13 @@
     },
     {
       "id": "P-013",
-      "name": "malformed asset id rejects the operation (v1.1)",
+      "name": "malformed asset id rejects the operation",
       "payload": "{\"p\":\"dt\",\"op\":\"m\",\"t\":\"WOW\",\"a\":\"1\",\"i\":\"abc\"}",
       "expect": null
     },
     {
       "id": "P-014",
-      "name": "asset id with a leading zero rejects the operation (v1.1)",
+      "name": "asset id with a leading zero rejects the operation",
       "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\"WOW\",\"a\":\"1\",\"i\":\"06494031:1\"}",
       "expect": null
     },
@@ -165,7 +165,7 @@
     },
     {
       "id": "P-020",
-      "name": "ticker is not trimmed: white space makes it invalid (v1.1)",
+      "name": "ticker is not trimmed: white space makes it invalid",
       "payload": "{\"p\":\"dt\",\"op\":\"t\",\"t\":\" WOW \",\"a\":\"1\"}",
       "expect": null
     },

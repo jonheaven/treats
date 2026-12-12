@@ -4,7 +4,7 @@ A fungible token standard for Dogecoin whose messages are `OP_RETURN` outputs (`
 
 This repository holds what was missing: a **written spec of what the indexer actually does**, a small **reference ledger**, and **test vectors**, so the standard can be compared with DRC-20 and implemented by someone else.
 
-> **Status.** v1.2, greenfield, mainnet activation at block **6,496,000** (no `p:"dt"` payload was mined before it). The reference ledger here runs every vector. dogex runs the v1.1 vectors against its real code and still has to ship the v1.2 additions (batch `n`, mint schedule `ms`/`me`, locks `k`, the new height). [docs/IMPLEMENTERS.md](docs/IMPLEMENTERS.md) is for other indexers.
+> **Status.** v1, greenfield, mainnet activation at block **6,496,000** (no `p:"dt"` payload was mined before it). The reference ledger here runs every vector. dogex runs the earlier draft vectors against its real code and still has to ship the newest additions (batch `n`, mint schedule `ms`/`me`, locks `k`, the new height). [docs/IMPLEMENTERS.md](docs/IMPLEMENTERS.md) is for other indexers.
 
 ## Read this first
 

@@ -1,4 +1,4 @@
-// Reference ledger for ÐogeTreats v1.2 (p:"dt"), written from the dogex implementation
+// Reference ledger for ÐogeTreats v1 (p:"dt"), written from the dogex implementation
 // (src/indexer/updater/treats.rs and treats_identity.rs). It models what an indexer does with one
 // transaction, with the chain parts (addresses, sender, block position) supplied by the caller.
 //
@@ -6,7 +6,7 @@
 
 import { createHash } from 'node:crypto';
 
-export const ACTIVATION_HEIGHT_MAINNET = 6_496_000; // v1.2; replaced 6,494,000, below which no p:"dt" payload was ever mined
+export const ACTIVATION_HEIGHT_MAINNET = 6_496_000; // replaced the draft height 6,494,000, below which no p:"dt" payload was ever mined
 export const MAX_BATCH = 1000; // most recipients one batch transfer (`n`) may pay
 export const MAX_SCRIPT_LEN = 83; // Dogecoin Core's default OP_RETURN relay limit, in script bytes
 export const DUST_FLOOR_KOINU = 1_000_000; // 0.01 DOGE
@@ -40,7 +40,7 @@ function parseU32Positive(v) {
   return n === 0n || n > BigInt(U32_MAX) ? null : Number(n);
 }
 
-/** `dec`: "0" to "18", no leading zero (v1.1). */
+/** `dec`: "0" to "18", no leading zero. */
 function parseDecimals(v) {
   if (typeof v !== 'string' || !/^(1[0-8]|[0-9])$/.test(v)) return null;
   return Number(v);
@@ -61,7 +61,7 @@ export function validateAssetId(raw) {
 }
 
 /**
- * T-CANON (v1.1): the payload is a flat object of string pairs in canonical compact form:
+ * T-CANON: the payload is a flat object of string pairs in canonical compact form:
  *   {"k":"v","k":"v",...}
  * Every byte is printable ASCII 0x20-0x7E; no backslash (so no escapes); no white space outside
  * strings; every value is a string; no key appears twice. Returns a plain object or null.
@@ -83,7 +83,7 @@ export function parseCanonical(payload) {
 }
 
 /**
- * T-SCRIPT (v1.1): the payload of an OP_RETURN script. The script must start with OP_RETURN and
+ * T-SCRIPT: the payload of an OP_RETURN script. The script must start with OP_RETURN and
  * then hold only data pushes (opcodes 0x00-0x4e) that decode completely. Any other opcode, or a
  * push that runs past the end of the script, makes the output not a candidate. Returns the
  * concatenated push data, or null.
@@ -182,7 +182,7 @@ export function parseOp(payload) {
       dw = parseU32Positive(v.dw);
       if (dw === null) return null;
     }
-    // v1.2 mint schedule: offsets in blocks from the deploy height. Mints count only at
+    // mint schedule: offsets in blocks from the deploy height. Mints count only at
     // deploy + ms <= height <= deploy + me. me < ms makes the deploy invalid.
     let ms = null;
     if (has('ms')) {
@@ -204,13 +204,13 @@ export function parseOp(payload) {
 
   const amt = parsePositive(v.a);
   if (amt === null) return null;
-  // v1.1: an `i` that is present but not `digits:digits` rejects the operation.
+  // an `i` that is present but not `digits:digits` rejects the operation.
   let assetId = null;
   if (has('i')) {
     assetId = validateAssetId(v.i);
     if (assetId === null) return null;
   }
-  // v1.2 batch transfer: `n` (2 to MAX_BATCH) recipients, each paid `a`.
+  // batch transfer: `n` (2 to MAX_BATCH) recipients, each paid `a`.
   let n = null;
   if (has('n')) {
     n = parseU32Positive(v.n);
@@ -234,7 +234,7 @@ export const scriptLen = (payloadLen) => 1 + (payloadLen <= 75 ? 1 : 2) + payloa
  *            { addr: string, value: number } a P2PKH output
  *            { p2sh: string, value: number } a P2SH output (never a recipient)
  *            { other: true, value: number }  any other script (never a recipient)
- *   inputs   optional [{ txid, vout }]: the outpoints the tx spends, all of them, in order (v1.2 locks)
+ *   inputs   optional [{ txid, vout }]: the outpoints the tx spends, all of them, in order (locks)
  */
 export function newState(activation = ACTIVATION_HEIGHT_MAINNET) {
   return { activation, tokens: new Map(), balances: new Map(), locks: new Map(), activity: [] };
@@ -270,7 +270,7 @@ function pairedAt(tx, vout) {
   return null;
 }
 
-/** The next `n` non-OP_RETURN outputs after `vout` (v1.2 batch). Null unless all n exist and are recipients. */
+/** The next `n` non-OP_RETURN outputs after `vout` (batch). Null unless all n exist and are recipients. */
 function pairedMany(tx, vout, n) {
   const out = [];
   for (let i = vout + 1; i < tx.outputs.length && out.length < n; i++) {
@@ -284,7 +284,7 @@ function pairedMany(tx, vout, n) {
 }
 
 /**
- * v1.2 lock settlement (spec §5.6). Runs for every transaction at or above activation, before its
+ * Lock settlement (spec §5.6). Runs for every transaction at or above activation, before its
  * operations and whether or not its sender is proven. Each spent outpoint that holds a lock moves
  * its tokens to the tx's first P2PKH output of at least 0.01 DOGE, or back to the lock's owner if
  * there is none. Inputs are settled in input order.
@@ -423,7 +423,7 @@ export function stateDump(s) {
  * A digest two indexers can compare. SHA-256 (hex) of these lines joined by "\n", sorted:
  *   T <asset id> <ticker lower-case> <max> <minted> <burned>      one per token
  *   B <asset id> <address hash160, lower-case hex> <balance>      one per non-zero balance
- *   L <txid>:<vout> <asset id> <owner hash160> <amount>           one per open lock (v1.2)
+ *   L <txid>:<vout> <asset id> <owner hash160> <amount>           one per open lock
  * Amounts are decimal integers. Compute it after the last transaction of a block.
  */
 export function stateDigest(s) {

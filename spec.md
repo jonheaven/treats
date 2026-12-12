@@ -1,8 +1,8 @@
-# ÐogeTreats specification (v1.2)
+# ÐogeTreats v1 specification
 
 **Marker:** `"p":"dt"` · **Container:** one `OP_RETURN` output · **Mainnet activation:** block **6 496 000**
 **Checked by:** [`vectors/conformance.json`](vectors/conformance.json) and [`reference/treats.mjs`](reference/treats.mjs) (`npm test`).
-**Status:** greenfield. No `p:"dt"` payload has ever been mined (checked on chain from block 6,494,000, the earlier draft height, to the release of this text), so there is no history to carry and one ruleset from the activation height. dogex implements everything here except the v1.2 additions (`n`, `ms`/`me`, `k`, the new height), which it must ship before it claims v1.2.
+**Status:** greenfield. No `p:"dt"` payload has ever been mined (checked on chain from block 6,494,000, the earlier draft height, to the release of this text), so there is no history to carry and one ruleset from the activation height. dogex implements everything here except batch transfers, the mint schedule, locks and the 6,496,000 height (`n`, `ms`/`me`, `k`), which it must ship before it claims v1.
 
 RFC 2119 words (MUST, SHOULD, MAY) are used as usual. Why Treats exists, and when to use DRC-20 or Ðunes instead: [docs/WHY-TREATS.md](docs/WHY-TREATS.md).
 

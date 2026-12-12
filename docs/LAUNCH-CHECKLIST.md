@@ -13,8 +13,8 @@ Written for the people deciding. Each line is something that has been checked, o
 
 ## To do before announcing trading
 
-- [ ] **dogex ships v1.2**: activation 6,496,000, batch `n`, mint schedule `ms`/`me`, locks `k` with settlement on every input (spec §5.3, §5.5, §5.6). Run `SC-026` to `SC-030` against the real indexer.
-- [ ] **Wow builds the v1.2 transactions**: a batch send, a deploy with `ms`/`me`, a lock, and the sale layout in spec §8 (seller signs input and payment `SIGHASH_SINGLE|ANYONECANPAY`). Wow must never spend a locked output as plain DOGE.
+- [ ] **dogex ships v1**: activation 6,496,000, batch `n`, mint schedule `ms`/`me`, locks `k` with settlement on every input (spec §5.3, §5.5, §5.6). Run `SC-026` to `SC-030` against the real indexer.
+- [ ] **Wow builds the v1 transactions**: a batch send, a deploy with `ms`/`me`, a lock, and the sale layout in spec §8 (seller signs input and payment `SIGHASH_SINGLE|ANYONECANPAY`). Wow must never spend a locked output as plain DOGE.
 - [ ] **Deploy the hardened dogex build to production first, and only then make this repository public.** The spec states the sender rule precisely; until the production indexer follows it, that is a description of what to avoid, written for anyone who reads it.
 - [ ] **Re-index the Treats lane** on the production dogex with the hardened build. State written by earlier builds may include same-block supply that should not exist. Compare the new digest with the old state first, and look at any token whose `minted` changes.
 - [ ] **One real mainnet transfer.** From Wow, send a small amount of a real Treats token to a second address you control. Check dogex, and any other indexer you have, show the same balances.
@@ -26,4 +26,4 @@ Written for the people deciding. Each line is something that has been checked, o
 
 ## What "ready" can honestly mean today
 
-The standard is specified, the main hole is closed, and two implementations agree on the v1.1 test cases; the v1.2 additions run in the reference only until dogex ships them. It has not been exercised by a real user on mainnet since the hardening. Say that.
+The standard is specified, the main hole is closed, and two implementations agree on the earlier draft test cases; batch, schedule and lock cases run in the reference only until dogex ships them. It has not been exercised by a real user on mainnet since the hardening. Say that.
