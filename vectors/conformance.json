@@ -21,11 +21,11 @@
     {
       "id": "P-002",
       "name": "deploy with premine and window",
-      "payload": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"noiz\",\"x\":\"6904200\",\"pm\":\"345210\",\"dw\":\"2100000\"}",
+      "payload": "{\"p\":\"dt\",\"op\":\"d\",\"t\":\"wuff\",\"x\":\"6904200\",\"pm\":\"345210\",\"dw\":\"2100000\"}",
       "expect": {
         "op": "d",
-        "tick": "noiz",
-        "display": "noiz",
+        "tick": "wuff",
+        "display": "wuff",
         "max": "6904200",
         "lim": null,
         "pm": "345210",
